@@ -1,18 +1,18 @@
 const siteContent = {
   "schema": 1,
-  "revision": "initial-admin",
+  "revision": "241b3689-fb25-475e-ac75-ab30906e4847",
   "site": {
     "name": "造物场",
     "heroTitle": "把想法，做成东西。",
-    "heroDescription": "我的作品集、小应用和小游戏，都在这里。",
+    "heroDescription": "设计、小应用和小游戏，都在这里。",
     "projectsTitle": "项目索引",
-    "categoryLabels": {
-      "works": "作品集",
-      "apps": "小应用",
-      "games": "小游戏"
-    },
     "aboutTitle": "关于造物场",
-    "aboutDescription": "这里收录设计作品、顺手做的小工具，以及可以直接玩的小游戏。"
+    "aboutDescription": "这里收录设计作品、顺手做的小工具，以及可以直接玩的小游戏。",
+    "categoryLabels": {
+      "works": "设计",
+      "apps": "应用",
+      "games": "游戏"
+    }
   },
   "heroImages": [
     "./metal.webp",
