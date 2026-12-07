@@ -1,6 +1,7 @@
 'use strict';
 
-const categoryLabels = { works: '作品', apps: '应用', games: '游戏' };
+const { site, projects, heroImages } = siteContent;
+const { categoryLabels } = site;
 const filters = [...document.querySelectorAll('[data-filter]')];
 const projectSection = document.querySelector('#projects');
 const grid = document.querySelector('.project-grid');
@@ -24,6 +25,24 @@ function artwork(src, alt, lazy = false) {
   image.decoding = 'async';
   if (lazy) image.loading = 'lazy';
   return image;
+}
+
+function applySiteSettings() {
+  document.title = `${site.name} · 个人创作空间`;
+  document.querySelector('meta[name="description"]').content = site.heroDescription;
+  document.querySelector('.brand').setAttribute('aria-label', `${site.name}首页`);
+  for (const node of document.querySelectorAll('[data-site-name]')) node.textContent = site.name;
+  for (const node of document.querySelectorAll('.nav [data-nav], [data-filter]:not([data-filter="all"])')) {
+    node.textContent = categoryLabels[node.dataset.nav || node.dataset.filter];
+  }
+  const heading = document.querySelector('#hero-title');
+  const mark = site.heroTitle.match(/[。！!？?]$/)?.[0];
+  if (mark) heading.replaceChildren(site.heroTitle.slice(0, -1), element('span', '', mark));
+  else heading.textContent = site.heroTitle;
+  document.querySelector('#hero-description').textContent = site.heroDescription;
+  document.querySelector('#project-title').textContent = site.projectsTitle;
+  document.querySelector('#about-title').textContent = site.aboutTitle;
+  document.querySelector('#about-description').textContent = site.aboutDescription;
 }
 
 function mountImageStream(images) {
@@ -92,9 +111,17 @@ function mountProject(project) {
   const card = element('article', 'project-card');
   const link = element('a', 'project-link');
   link.href = project.url || `#project-${project.id}`;
+  if (project.url?.startsWith('https://')) {
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+  }
   link.setAttribute('aria-label', project.title);
   const cover = element('div', 'cover');
-  cover.append(artwork(project.cover, project.coverAlt, true));
+  if (project.cover) cover.append(artwork(project.cover, project.coverAlt || project.title, true));
+  else {
+    cover.classList.add('cover-empty');
+    cover.textContent = categoryLabels[project.category];
+  }
   const meta = element('span', 'project-meta', project.example ? `${categoryLabels[project.category]} · 示例` : categoryLabels[project.category]);
   const heading = element('h3', 'project-heading', project.title);
   const launch = element('span', 'project-launch');
@@ -131,10 +158,31 @@ function mountGallery(project) {
   const gallery = element('div', 'gallery');
   for (const item of project.gallery) {
     const figure = element('figure');
-    figure.append(artwork(item.src, item.alt, true), element('figcaption', '', item.caption));
+    figure.append(artwork(item.src, item.alt, true));
+    if (item.caption) figure.append(element('figcaption', '', item.caption));
     gallery.append(figure);
   }
   dialogBody.append(gallery);
+}
+
+async function mountUploadedApp(project) {
+  const body = element('div', 'uploaded-app');
+  const status = element('p', 'tool-message', '正在载入项目…');
+  status.setAttribute('role', 'status');
+  body.append(status);
+  dialogBody.append(body);
+  try {
+    const response = await fetch(project.document);
+    if (!response.ok) throw new Error('项目文件无法打开');
+    const frame = element('iframe');
+    frame.title = project.title;
+    frame.setAttribute('sandbox', 'allow-scripts');
+    frame.referrerPolicy = 'no-referrer';
+    frame.srcdoc = await response.text();
+    body.replaceChildren(frame);
+  } catch {
+    status.textContent = '项目暂时无法打开，请稍后重试。';
+  }
 }
 
 function copyText(text, message) {
@@ -333,7 +381,7 @@ function mountPuzzle() {
   paint(null);
 }
 
-const viewers = { gallery: mountGallery, palette: mountPalette, puzzle: mountPuzzle };
+const viewers = { gallery: mountGallery, palette: mountPalette, puzzle: mountPuzzle, document: mountUploadedApp };
 
 function route() {
   const hash = location.hash.slice(1);
@@ -378,5 +426,7 @@ projectDialog.addEventListener('close', () => {
   if (location.hash.startsWith('#project-')) history.replaceState(null, '', returnHash);
 });
 window.addEventListener('hashchange', route);
-mountImageStream(heroImages);
+applySiteSettings();
+const latestCovers = projects.filter((project) => !project.example && project.cover).map((project) => project.cover);
+mountImageStream([...new Set([...latestCovers, ...heroImages])].slice(0, 9));
 route();

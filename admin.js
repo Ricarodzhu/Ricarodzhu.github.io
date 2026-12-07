@@ -1,0 +1,473 @@
+'use strict';
+
+const query = (selector) => document.querySelector(selector);
+const settings = query('#settings');
+const editor = query('#editor');
+const dialog = query('.admin-dialog');
+const saveButton = query('#publish');
+const addButton = query('#new-project');
+const logoutButton = query('#logout');
+const accountStatus = query('#connection-message');
+const publishStatus = query('#publish-status');
+const editorStatus = query('#editor-message');
+const commitLink = query('#commit-link');
+const categoryKeys = ['works', 'apps', 'games'];
+const settingsKeys = ['name', 'heroTitle', 'heroDescription', 'projectsTitle', 'aboutTitle', 'aboutDescription'];
+const images = new Map();
+let connection;
+let draft;
+let activeProject;
+let editorAssets;
+let dirty = false;
+let saving = false;
+let processing = false;
+let currentPublication;
+
+function make(tag, className, text) {
+  const node = document.createElement(tag);
+  if (className) node.className = className;
+  if (text) node.textContent = text;
+  return node;
+}
+
+function status(node, text, tone = '') {
+  node.textContent = text;
+  node.classList.toggle('error', tone === 'error');
+  node.classList.toggle('success', tone === 'success');
+}
+
+function errorMessage(error) {
+  if (error instanceof TypeError || error.name === 'TimeoutError') {
+    return '网络连接暂时不可用，草稿仍在页面中。请检查网络后重试。';
+  }
+  return error.message;
+}
+
+function addPreview(parent, path, alt) {
+  const image = make('img');
+  image.src = editorAssets?.get(path)?.preview || images.get(path)?.preview || path;
+  image.alt = alt || '';
+  parent.append(image);
+}
+
+function stagedFiles(projects) {
+  const usedPaths = new Set(projects.flatMap((project) => [
+    project.cover,
+    project.document,
+    ...(project.gallery || []).map(({ src }) => src),
+  ]));
+  return [...images].filter(([path]) => usedPaths.has(path)).map(([path, asset]) => [path.slice(2), asset.file]);
+}
+
+function releaseAssets(assets) {
+  for (const { preview } of assets.values()) {
+    if (preview) URL.revokeObjectURL(preview);
+  }
+  assets.clear();
+}
+
+function setDirty() {
+  currentPublication?.abort();
+  dirty = true;
+  saveButton.disabled = saving;
+  status(publishStatus, '有更改尚未发布。');
+}
+
+function displaySettings(site) {
+  for (const key of settingsKeys) settings.elements[key].value = site[key];
+  for (const key of categoryKeys) settings.elements[key].value = site.categoryLabels[key];
+}
+
+function readSettings() {
+  for (const input of settings.querySelectorAll('input[required]')) {
+    input.setCustomValidity(input.value.trim() ? '' : '请输入标题。');
+  }
+  if (!settings.reportValidity()) return null;
+  const values = Object.fromEntries(settingsKeys.map((key) => [key, settings.elements[key].value.trim()]));
+  values.categoryLabels = Object.fromEntries(categoryKeys.map((key) => [key, settings.elements[key].value.trim()]));
+  return values;
+}
+
+settings.addEventListener('submit', (event) => event.preventDefault());
+settings.addEventListener('input', (event) => {
+  event.target.setCustomValidity('');
+  setDirty();
+  if (categoryKeys.includes(event.target.name)) renderProjectList();
+});
+
+function renderProjectList() {
+  const list = query('#project-list');
+  list.replaceChildren();
+  if (!draft.projects.length) {
+    list.append(make('p', 'list-empty', '暂无项目。'));
+    return;
+  }
+  for (const project of draft.projects) {
+    const row = make('div', 'project-row');
+    const thumb = make('div', 'project-thumb');
+    if (project.cover) addPreview(thumb, project.cover, '');
+    const info = make('div');
+    const category = settings.elements[project.category].value || draft.site.categoryLabels[project.category];
+    info.append(
+      make('h3', '', project.title),
+      make('p', '', project.example ? `${category} · 示例` : category),
+    );
+    const buttons = make('div', 'row-actions');
+    const edit = make('button', 'small-action', '编辑');
+    const remove = make('button', 'text-action remove-project', '移出列表');
+    edit.type = remove.type = 'button';
+    edit.disabled = remove.disabled = saving;
+    edit.setAttribute('aria-label', `编辑${project.title}`);
+    remove.setAttribute('aria-label', `移出${project.title}`);
+    edit.addEventListener('click', () => openEditor(project));
+    remove.addEventListener('click', () => {
+      if (!confirm(`将「${project.title}」移出项目列表？保存并发布后会更新公开网站。`)) return;
+      draft.projects = draft.projects.filter(({ id }) => id !== project.id);
+      setDirty();
+      renderProjectList();
+    });
+    buttons.append(edit, remove);
+    row.append(thumb, info, buttons);
+    list.append(row);
+  }
+}
+
+function previousSource(project) {
+  if (project.document) return 'document';
+  if (project.viewer === 'palette' || project.viewer === 'puzzle') return 'builtin';
+  return 'url';
+}
+
+function changeEditorFields() {
+  const isWork = editor.elements.category.value === 'works';
+  const source = editor.elements.source.value;
+  query('#gallery-fields').hidden = !isWork;
+  query('#source-fields').hidden = isWork;
+  query('#url-field').hidden = source !== 'url';
+  query('#document-field').hidden = source !== 'document';
+  editor.elements.url.required = !isWork && source === 'url';
+  editor.elements.url.disabled = isWork || source !== 'url';
+}
+
+function changeCoverPreview() {
+  const cover = query('#cover-preview');
+  cover.replaceChildren();
+  if (activeProject.cover) addPreview(cover, activeProject.cover, activeProject.coverAlt);
+  else cover.textContent = '暂无封面';
+  query('#remove-cover').hidden = !activeProject.cover;
+}
+
+function updateGalleryPreview() {
+  const gallery = query('#gallery-preview');
+  gallery.replaceChildren();
+  for (const item of activeProject.gallery) {
+    const card = make('div', 'gallery-image');
+    addPreview(card, item.src, item.alt);
+    const label = make('label', '', '图片说明');
+    const caption = make('input');
+    caption.value = item.caption || '';
+    caption.maxLength = 100;
+    caption.addEventListener('input', () => {
+      item.caption = caption.value.trim();
+      item.alt = item.caption;
+    });
+    label.append(caption);
+    const remove = make('button', 'text-action remove-project', '移除');
+    remove.type = 'button';
+    remove.addEventListener('click', () => {
+      activeProject.gallery = activeProject.gallery.filter((photo) => photo !== item);
+      updateGalleryPreview();
+    });
+    card.append(label, remove);
+    gallery.append(card);
+  }
+}
+
+function openEditor(project) {
+  activeProject = project ? structuredClone(project) : { id: crypto.randomUUID(), category: 'works', gallery: [] };
+  activeProject.gallery ||= [];
+  editorAssets = new Map();
+  editor.reset();
+  const categories = editor.elements.category;
+  categories.replaceChildren(...categoryKeys.map((key) => {
+    const option = make('option', '', settings.elements[key].value.trim() || draft.site.categoryLabels[key]);
+    option.value = key;
+    return option;
+  }));
+  categories.value = activeProject.category;
+  editor.elements.title.value = activeProject.title || '';
+  editor.elements.description.value = activeProject.description || '';
+  editor.elements.coverAlt.value = activeProject.coverAlt || '';
+  editor.elements.url.value = activeProject.url || '';
+  const source = previousSource(activeProject);
+  const sourceControl = editor.elements.source;
+  sourceControl.options[2].hidden = source !== 'builtin';
+  sourceControl.value = source;
+  query('#document-name').textContent = activeProject.documentName ? `当前文件：${activeProject.documentName}` : '文件需包含运行所需的代码与素材。';
+  query('#editor-title').textContent = project ? '编辑项目' : '添加项目';
+  status(editorStatus, '');
+  changeEditorFields();
+  changeCoverPreview();
+  updateGalleryPreview();
+  dialog.showModal();
+}
+
+async function optimizeImage(file) {
+  if (file.size > 20 * 1024 * 1024) throw new Error(`「${file.name}」超过 20 MB。`);
+  let bitmap;
+  try {
+    bitmap = await createImageBitmap(file);
+    const scale = Math.min(1, 1800 / Math.max(bitmap.width, bitmap.height));
+    const canvas = document.createElement('canvas');
+    canvas.width = Math.max(1, Math.round(bitmap.width * scale));
+    canvas.height = Math.max(1, Math.round(bitmap.height * scale));
+    canvas.getContext('2d').drawImage(bitmap, 0, 0, canvas.width, canvas.height);
+    const formatted = await new Promise((resolve) => canvas.toBlob(resolve, 'image/webp', 0.91));
+    if (formatted?.type !== 'image/webp') throw new Error('WebP 编码不可用');
+    return formatted;
+  } catch {
+    throw new Error(`无法读取「${file.name}」。请选择有效的 JPG、PNG、WebP 或 AVIF 图片。`);
+  } finally {
+    bitmap?.close();
+  }
+}
+
+async function chooseImages(event) {
+  const input = event.target;
+  const files = [...input.files];
+  if (!files.length || processing) return;
+  input.value = '';
+  processing = true;
+  query('#editor-apply').disabled = true;
+  status(editorStatus, '正在处理图片…');
+  const errors = [];
+  try {
+    for (const file of files) {
+      try {
+        const blob = await optimizeImage(file);
+        const path = `./uploads/${crypto.randomUUID()}.webp`;
+        editorAssets.set(path, { file: blob, preview: URL.createObjectURL(blob) });
+        if (input.name === 'cover') activeProject.cover = path;
+        else activeProject.gallery.push({ src: path, alt: '', caption: '' });
+      } catch (error) {
+        errors.push(errorMessage(error));
+      }
+    }
+    changeCoverPreview();
+    updateGalleryPreview();
+    status(editorStatus, errors.join(' '), errors.length ? 'error' : '');
+  } finally {
+    processing = false;
+    query('#editor-apply').disabled = false;
+  }
+}
+
+function validateDocument(file) {
+  if (!/\.html?$/i.test(file.name)) throw new Error('请选择 HTML 文件。');
+  if (!file.size || file.size > 8 * 1024 * 1024) throw new Error('请选择不超过 8 MB 的非空 HTML 文件。');
+}
+
+function selectDocument(event) {
+  const input = event.target;
+  const file = input.files[0];
+  input.value = '';
+  if (!file) return;
+  try {
+    validateDocument(file);
+    const path = `./uploads/${crypto.randomUUID()}.txt`;
+    editorAssets.set(path, { file });
+    activeProject.document = path;
+    activeProject.documentName = file.name;
+    query('#document-name').textContent = `已选择：${file.name}`;
+    status(editorStatus, '');
+  } catch (error) {
+    status(editorStatus, errorMessage(error), 'error');
+  }
+}
+
+function projectFromEditor() {
+  const fields = editor.elements;
+  const title = fields.title.value.trim();
+  const category = fields.category.value;
+  if (!title) throw new Error('请输入项目名称。');
+  const result = {
+    id: activeProject.id,
+    category,
+    title,
+    description: fields.description.value.trim(),
+    cover: activeProject.cover || '',
+    coverAlt: fields.coverAlt.value.trim(),
+    ...(activeProject.example ? { example: true } : {}),
+  };
+
+  if (category === 'works') {
+    const gallery = activeProject.gallery.map((photo) => ({ ...photo, alt: photo.alt || title }));
+    if (!result.cover && gallery.length) {
+      result.cover = gallery[0].src;
+      result.coverAlt ||= gallery[0].alt;
+    }
+    if (!result.cover) throw new Error('请至少上传一张作品图片或设置封面。');
+    result.viewer = 'gallery';
+    result.gallery = gallery.length ? gallery : [{ src: result.cover, alt: result.coverAlt || title }];
+  } else if (fields.source.value === 'url') {
+    const raw = fields.url.value.trim();
+    if (!raw.startsWith('https://')) throw new Error('请输入以 https:// 开头的项目网址。');
+    const url = new URL(raw);
+    if (url.username || url.password) throw new Error('项目网址不能包含登录信息。');
+    result.url = url.href;
+  } else if (fields.source.value === 'document') {
+    if (!activeProject.document) throw new Error('请选择要上传的 HTML 文件。');
+    result.viewer = 'document';
+    result.document = activeProject.document;
+    result.documentName = activeProject.documentName;
+  } else {
+    result.viewer = activeProject.viewer;
+  }
+  return result;
+}
+
+function closeEditor() {
+  if (!processing) dialog.close();
+}
+
+editor.addEventListener('submit', (event) => {
+  event.preventDefault();
+  if (processing) return;
+  try {
+    const updated = projectFromEditor();
+    const index = draft.projects.findIndex(({ id }) => id === updated.id);
+    if (index < 0) draft.projects.unshift(updated);
+    else draft.projects[index] = updated;
+    for (const [path, asset] of editorAssets) images.set(path, asset);
+    editorAssets.clear();
+    setDirty();
+    renderProjectList();
+    closeEditor();
+  } catch (error) {
+    status(editorStatus, errorMessage(error), 'error');
+  }
+});
+
+editor.elements.category.addEventListener('change', changeEditorFields);
+editor.elements.source.addEventListener('change', changeEditorFields);
+editor.elements.cover.addEventListener('change', chooseImages);
+editor.elements.gallery.addEventListener('change', chooseImages);
+editor.elements.document.addEventListener('change', selectDocument);
+query('#remove-cover').addEventListener('click', () => {
+  activeProject.cover = '';
+  changeCoverPreview();
+});
+query('#editor-cancel').addEventListener('click', closeEditor);
+query('#editor-close').addEventListener('click', closeEditor);
+dialog.addEventListener('cancel', (event) => {
+  if (processing) event.preventDefault();
+});
+dialog.addEventListener('close', () => {
+  releaseAssets(editorAssets);
+  activeProject = editorAssets = undefined;
+});
+
+async function waitForPublication(revision) {
+  currentPublication?.abort();
+  const watcher = new AbortController();
+  currentPublication = watcher;
+  for (let count = 0; count < 24; count++) {
+    if (watcher.signal.aborted) return;
+    try {
+      const fresh = new URL(`./${contentFile}`, location.href);
+      fresh.searchParams.set('check', `${revision}-${count}`);
+      const response = await fetch(fresh, { cache: 'no-store', signal: watcher.signal });
+      if (response.ok && readProjectSource(await response.text()).revision === revision) {
+        status(publishStatus, '网站已发布。刷新首页即可查看。', 'success');
+        return;
+      }
+    } catch {
+      // The live copy may still be serving the previous release.
+    }
+    await new Promise((resolve) => setTimeout(resolve, 6500));
+  }
+  if (!watcher.signal.aborted) status(publishStatus, 'GitHub 已接收提交。Pages 仍在部署，可通过提交链接查看进度。');
+}
+
+query('#connect-form').addEventListener('submit', async (event) => {
+  event.preventDefault();
+  const form = event.currentTarget;
+  const tokenInput = query('#token');
+  const token = tokenInput.value.trim();
+  if (!token.startsWith('github_pat_')) {
+    status(accountStatus, '请粘贴以 github_pat_ 开头的细粒度 GitHub 令牌。', 'error');
+    return;
+  }
+  const button = form.querySelector('button');
+  button.disabled = true;
+  status(accountStatus, '正在连接仓库…');
+  try {
+    const repo = new PagesRepository(token);
+    const base = await repo.open();
+    connection = { repo, ...base };
+    draft = structuredClone(base.data);
+    displaySettings(draft.site);
+    renderProjectList();
+    query('#account-label').textContent = `已连接 ${base.login} / ${repositoryName}`;
+    query('#connection').hidden = true;
+    query('#workspace').hidden = false;
+    status(publishStatus, '当前内容已同步。');
+    tokenInput.value = '';
+    settings.elements.name.focus();
+  } catch (error) {
+    status(accountStatus, errorMessage(error), 'error');
+  } finally {
+    button.disabled = false;
+  }
+});
+
+logoutButton.addEventListener('click', () => {
+  if (dirty && !confirm('退出连接会丢弃页面里尚未发布的更改。仍要退出吗？')) return;
+  currentPublication?.abort();
+  releaseAssets(images);
+  connection = draft = undefined;
+  dirty = false;
+  saveButton.disabled = true;
+  commitLink.hidden = true;
+  query('#workspace').hidden = true;
+  query('#connection').hidden = false;
+  status(accountStatus, '');
+  query('#token').focus();
+});
+
+function busy(isBusy) {
+  saving = isBusy;
+  saveButton.disabled = isBusy || !dirty;
+  addButton.disabled = logoutButton.disabled = isBusy;
+  settings.querySelector('fieldset').disabled = isBusy;
+  renderProjectList();
+}
+
+addButton.addEventListener('click', () => openEditor());
+saveButton.addEventListener('click', async () => {
+  if (!connection || saving || !dirty) return;
+  const site = readSettings();
+  if (!site) return;
+  busy(true);
+  status(publishStatus, '正在检查仓库版本…');
+  const data = { ...draft, revision: crypto.randomUUID(), site };
+  try {
+    const saved = await connection.repo.publish(connection.sha, data, stagedFiles(data.projects), (message) => status(publishStatus, message));
+    connection.sha = saved.sha;
+    draft = data;
+    dirty = false;
+    releaseAssets(images);
+    commitLink.href = `https://github.com/${repositoryOwner}/${repositoryName}/commit/${saved.commit}`;
+    commitLink.hidden = false;
+    status(publishStatus, '已提交到 GitHub，正在等待 Pages 发布…');
+    void waitForPublication(data.revision);
+  } catch (error) {
+    status(publishStatus, errorMessage(error), 'error');
+  } finally {
+    busy(false);
+  }
+});
+
+window.addEventListener('beforeunload', (event) => {
+  if (dirty || saving) event.preventDefault();
+});

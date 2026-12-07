@@ -1,0 +1,134 @@
+<!doctype html>
+<html lang="zh-CN">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <meta name="referrer" content="no-referrer">
+    <meta name="robots" content="noindex">
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
+    <title>网站管理</title>
+    <link rel="icon" href="./brand-logo.png" type="image/png">
+    <link rel="stylesheet" href="./styles.css">
+    <link rel="stylesheet" href="./admin.css">
+    <script src="./publish.js" defer></script>
+    <script src="./admin.js" defer></script>
+  </head>
+  <body>
+    <header class="site-header">
+      <div class="admin-shell admin-header">
+        <a class="brand" href="./" aria-label="网站首页">
+          <img class="brand-logo" src="./brand-logo.png" width="1230" height="765" alt="">
+          <span>网站管理</span>
+        </a>
+        <a class="about-link" href="./" target="_blank" rel="noopener">打开首页 <span class="arrow ne" aria-hidden="true"></span></a>
+      </div>
+    </header>
+    <main class="admin-shell">
+      <section class="connection panel" id="connection">
+        <div class="panel-content">
+          <h1>连接 GitHub</h1>
+          <p>保存时会更新原仓库，GitHub Pages 随后自动发布。</p>
+          <details>
+            <summary>首次使用时创建访问令牌</summary>
+            <ol>
+              <li><a href="https://github.com/settings/personal-access-tokens/new?name=Website+editor&amp;target_name=Ricarodzhu&amp;contents=write" target="_blank" rel="noopener noreferrer">打开 GitHub 令牌创建页 <span class="arrow ne" aria-hidden="true"></span></a></li>
+              <li>在 <b>Repository access</b> 里选 <b>Only select repositories</b>，只添加 <b>Ricarodzhu.github.io</b>。</li>
+              <li>确认 <b>Contents</b> 为 <b>Read and write</b>，生成后把令牌粘贴到下方。令牌仅在当前页面使用。</li>
+            </ol>
+          </details>
+          <form id="connect-form">
+            <label>GitHub 访问令牌 <input id="token" type="password" required autocomplete="off" spellcheck="false" autocapitalize="off" placeholder="github_pat_…"></label>
+            <button class="primary" type="submit">连接仓库 <span class="arrow" aria-hidden="true"></span></button>
+          </form>
+          <p class="admin-status error" id="connection-message" role="status"></p>
+        </div>
+      </section>
+
+      <div id="workspace" hidden>
+        <div class="workspace-top">
+          <div><h1>网站管理</h1><p id="account-label"></p></div>
+          <button class="small-action" id="logout" type="button">退出连接</button>
+        </div>
+        <section class="panel" aria-labelledby="settings-title">
+          <div class="panel-heading"><h2 id="settings-title">网站设置</h2></div>
+          <form id="settings">
+            <fieldset class="settings-grid">
+              <label>网站名称 <input name="name" required maxlength="24"></label>
+              <label>项目区标题 <input name="projectsTitle" required maxlength="24"></label>
+              <label>首页主标题 <input name="heroTitle" required maxlength="42"></label>
+              <label>首页简介 <input name="heroDescription" maxlength="100"></label>
+              <div class="category-settings">
+                <label>作品集栏目 <input name="works" required maxlength="12"></label>
+                <label>小应用栏目 <input name="apps" required maxlength="12"></label>
+                <label>小游戏栏目 <input name="games" required maxlength="12"></label>
+              </div>
+              <label>关于区标题 <input name="aboutTitle" required maxlength="24"></label>
+              <label>关于区简介 <input name="aboutDescription" maxlength="180"></label>
+            </fieldset>
+          </form>
+        </section>
+        <section class="panel" aria-labelledby="manage-title">
+          <div class="panel-heading">
+            <h2 id="manage-title">项目管理</h2>
+            <button class="primary" id="new-project" type="button">＋ 添加项目</button>
+          </div>
+          <div id="project-list"></div>
+        </section>
+        <div class="publish-strip">
+          <div><p class="admin-status" id="publish-status" role="status"></p><a id="commit-link" target="_blank" rel="noopener" hidden>查看 GitHub 提交 <span class="arrow ne" aria-hidden="true"></span></a></div>
+          <button class="primary" id="publish" type="button" disabled>保存并发布 <span class="arrow ne" aria-hidden="true"></span></button>
+        </div>
+      </div>
+    </main>
+
+    <dialog class="project-dialog admin-dialog" aria-labelledby="editor-title">
+      <div class="dialog-inner">
+        <button class="dialog-close icon-button" id="editor-close" type="button" aria-label="关闭编辑"><span class="close-icon" aria-hidden="true"></span></button>
+        <h2 id="editor-title">添加项目</h2>
+        <form id="editor">
+          <div class="editor-fields">
+            <label>项目类别 <select name="category" required></select></label>
+            <label>名称 <input name="title" maxlength="54" required></label>
+            <label class="full">简介 <textarea name="description" maxlength="220" rows="2"></textarea></label>
+          </div>
+          <fieldset class="media-field">
+            <legend>封面</legend>
+            <div class="cover-editor">
+              <div id="cover-preview" class="editor-preview"></div>
+              <div class="image-fields">
+                <label>上传项目封面 <input name="cover" type="file" accept="image/png,image/jpeg,image/webp,image/avif"></label>
+                <label>图片描述 <input name="coverAlt" maxlength="100" placeholder="留空时使用项目名称"></label>
+                <button type="button" class="text-action" id="remove-cover" hidden>移除封面</button>
+              </div>
+            </div>
+          </fieldset>
+          <fieldset class="media-field" id="gallery-fields">
+            <legend>作品图片</legend>
+            <label>上传作品图片（可多选） <input name="gallery" type="file" accept="image/png,image/jpeg,image/webp,image/avif" multiple></label>
+            <div class="gallery-editor" id="gallery-preview"></div>
+          </fieldset>
+          <fieldset class="media-field" id="source-fields" hidden>
+            <legend>打开方式</legend>
+            <label>入口类型
+              <select name="source">
+                <option value="url">已上线的网页链接</option>
+                <option value="document">上传单个 HTML 文件</option>
+                <option value="builtin" hidden>保留原有的站内项目</option>
+              </select>
+            </label>
+            <label id="url-field">项目网址 <input name="url" type="url" placeholder="https://"></label>
+            <div id="document-field" hidden>
+              <label>HTML 文件 <input name="document" type="file" accept=".html,.htm,text/html"></label>
+              <p id="document-name" class="admin-note">文件需包含运行所需的代码与素材。</p>
+            </div>
+          </fieldset>
+          <p class="admin-status error" id="editor-message" role="status"></p>
+          <div class="editor-actions">
+            <button class="small-action" id="editor-cancel" type="button">取消</button>
+            <button class="primary" id="editor-apply" type="submit">加入待发布内容</button>
+          </div>
+        </form>
+      </div>
+    </dialog>
+  </body>
+</html>

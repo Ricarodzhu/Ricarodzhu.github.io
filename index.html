@@ -6,7 +6,7 @@
     <meta name="theme-color" content="#f8f7f3">
     <meta name="description" content="造物场，收录我的作品、小应用与小游戏。">
     <title>造物场 · 个人创作空间</title>
-    <link rel="icon" href="./favicon.png" type="image/png">
+    <link rel="icon" href="./brand-logo.png" type="image/png">
     <link rel="stylesheet" href="./styles.css">
     <script src="./projects.js" defer></script>
     <script src="./app.js" defer></script>
@@ -16,8 +16,8 @@
     <header class="site-header" id="top">
       <div class="shell header-inner">
         <a class="brand" href="#top" aria-label="造物场首页">
-          <span class="brand-mark" aria-hidden="true"></span>
-          <span>造物场</span>
+          <img class="brand-logo" src="./brand-logo.png" width="1230" height="765" alt="">
+          <span data-site-name>造物场</span>
         </a>
         <nav class="nav" aria-label="主导航">
           <a href="#works" data-nav="works">作品集</a>
@@ -33,7 +33,7 @@
         <div class="stream" aria-hidden="true"><div class="stream-cards"></div></div>
         <div class="hero-copy">
           <h1 id="hero-title">把想法，做成东西<span>。</span></h1>
-          <p>我的作品集、小应用和小游戏，都在这里。</p>
+          <p id="hero-description">我的作品集、小应用和小游戏，都在这里。</p>
           <a class="primary" href="#projects" data-nav="all">浏览项目 <span class="arrow down" aria-hidden="true"></span></a>
         </div>
         <div class="hero-controls shell">
@@ -60,13 +60,13 @@
       <section class="about shell" id="about" aria-labelledby="about-title">
         <div>
           <h2 id="about-title">关于造物场</h2>
-          <p>这里收录设计作品、顺手做的小工具，以及可以直接玩的小游戏。</p>
+          <p id="about-description">这里收录设计作品、顺手做的小工具，以及可以直接玩的小游戏。</p>
         </div>
         <a href="#top" class="back-top">回到顶部 <span class="arrow up" aria-hidden="true"></span></a>
       </section>
     </main>
 
-    <footer class="shell footer"><span>造物场</span><span>个人创作空间</span></footer>
+    <footer class="shell footer"><span data-site-name>造物场</span><a href="./admin.html">网站管理 <span class="arrow ne" aria-hidden="true"></span></a></footer>
 
     <dialog class="project-dialog" aria-labelledby="dialog-title">
       <div class="dialog-inner">
