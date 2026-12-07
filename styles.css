@@ -52,7 +52,7 @@ img { display: block; width: 100%; }
 }
 .brand { display: inline-flex; align-items: center; justify-self: start; min-width: 0; gap: 10px; font-size: 20px; font-weight: 800; }
 .brand span { overflow-wrap: anywhere; line-height: 1.3; }
-.brand-logo { flex: 0 0 auto; width: 75px; height: auto; border-radius: 7px; background: #0e0e10; }
+.brand-logo { flex: 0 0 auto; width: 83px; height: auto; }
 .nav { display: flex; gap: clamp(24px, 4vw, 56px); }
 .nav a, .about-link, .back-top { font-size: 13px; font-weight: 650; }
 .nav a { display: grid; min-height: 44px; place-items: center; color: var(--muted); text-align: center; overflow-wrap: anywhere; }
@@ -279,7 +279,7 @@ img { display: block; width: 100%; }
   .shell { width: calc(100% - 36px); }
   .header-inner { min-height: 62px; grid-template-columns: auto 1fr; gap: 10px; }
   .brand { gap: 6px; font-size: 16px; }
-  .brand-logo { width: 49px; border-radius: 5px; }
+  .brand-logo { width: 56px; }
   .brand span { max-width: 9em; }
   .nav { gap: clamp(8px, 3.6vw, 22px); justify-self: end; }
   .nav a { max-width: 7em; font-size: 12px; }
