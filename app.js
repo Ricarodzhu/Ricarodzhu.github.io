@@ -158,25 +158,31 @@ function mountCatalog(category) {
   document.querySelector('#catalog-crumb').textContent = title;
   document.querySelector('#catalog-count').textContent = `${entries.length} 个项目`;
   document.querySelector('#catalog-empty').hidden = entries.length > 0;
-  document.querySelector('#catalog-grid').replaceChildren(...entries.map((project) => makeCard({
-    title: project.title,
-    href: projectUrl(project),
-    coverPath: project.cover || project.gallery?.[0]?.src,
-    coverAlt: project.coverAlt,
-    label: project.example ? '示例' : '',
-    summary: project.description,
-  })));
+  const grid = document.querySelector('#catalog-grid');
+  grid.replaceChildren(...entries.map((project) => {
+    const card = makeCard({
+      title: project.title,
+      href: projectUrl(project),
+      coverPath: project.cover || project.gallery?.[0]?.src,
+      coverAlt: project.coverAlt,
+      label: project.example ? '示例' : '',
+      summary: project.description,
+    });
+    card.querySelector('a').dataset.projectId = project.id;
+    return card;
+  }));
   document.querySelector('#catalog-view').hidden = false;
 }
 
+function orderedPhotos(project) {
+  if (project.gallery?.length) return project.gallery;
+  return project.cover ? [{ src: project.cover, alt: project.coverAlt || project.title }] : [];
+}
+
 function mountGallery(project) {
-  const photos = [...(project.gallery || [])];
-  if (project.cover && !photos.some(({ src }) => src === project.cover)) {
-    photos.unshift({ src: project.cover, alt: project.coverAlt || project.title });
-  }
+  const photos = orderedPhotos(project);
   if (!photos.length) return;
   const gallery = document.querySelector('.image-wall');
-  const openPhoto = createPhotoViewer(photos, project.title);
   photos.forEach((item, index) => {
     const figure = element('figure');
     const button = element('button', 'photo-thumbnail');
@@ -184,7 +190,7 @@ function mountGallery(project) {
     button.setAttribute('aria-label', `放大第 ${index + 1} 张：${item.caption || item.alt || project.title}`);
     button.setAttribute('aria-haspopup', 'dialog');
     button.append(artwork(item.src, item.alt || project.title, true));
-    button.addEventListener('click', () => openPhoto(index, button));
+    button.addEventListener('click', () => photoViewer.open({ photos, title: project.title, index, trigger: button }));
     figure.append(button);
     if (item.caption) figure.append(element('figcaption', '', item.caption));
     gallery.append(figure);
@@ -192,7 +198,7 @@ function mountGallery(project) {
   document.querySelector('#detail-photos').hidden = false;
 }
 
-function createPhotoViewer(photos, projectTitle) {
+function createPhotoViewer() {
   const dialog = document.querySelector('#photo-viewer');
   const stage = dialog.querySelector('.photo-stage');
   const frame = dialog.querySelector('.photo-frame');
@@ -203,16 +209,27 @@ function createPhotoViewer(photos, projectTitle) {
   const previous = dialog.querySelector('.photo-prev');
   const next = dialog.querySelector('.photo-next');
   const close = dialog.querySelector('.photo-close');
+  const description = dialog.querySelector('.design-description');
+  let photos = [];
+  let title = '';
   let position = 0;
   let returnTo;
   let gesture;
 
   function show(index) {
+    if (!photos.length) {
+      image.hidden = caption.hidden = true;
+      image.removeAttribute('src');
+      error.textContent = '这个项目暂时没有图片。';
+      error.hidden = false;
+      counter.textContent = '';
+      return;
+    }
     position = (index + photos.length) % photos.length;
     const photo = photos[position];
     image.hidden = false;
     image.src = photo.src;
-    image.alt = photo.alt || photo.caption || projectTitle;
+    image.alt = photo.alt || photo.caption || title;
     error.hidden = true;
     caption.textContent = photo.caption || '';
     caption.hidden = !photo.caption;
@@ -226,13 +243,13 @@ function createPhotoViewer(photos, projectTitle) {
   function restorePosition() {
     gesture = undefined;
     if (!returnTo) return;
-    const { trigger, x, y } = returnTo;
+    const { trigger, x, y, onClose } = returnTo;
     returnTo = undefined;
-    trigger.focus({ preventScroll: true });
+    trigger?.focus({ preventScroll: true });
     window.scrollTo({ left: x, top: y, behavior: 'instant' });
+    onClose?.();
   }
 
-  previous.hidden = next.hidden = photos.length < 2;
   previous.addEventListener('click', () => step(-1));
   next.addEventListener('click', () => step(1));
   close.addEventListener('click', () => dialog.close());
@@ -247,6 +264,7 @@ function createPhotoViewer(photos, projectTitle) {
   });
   image.addEventListener('error', () => {
     image.hidden = true;
+    error.textContent = '图片暂时无法加载。';
     error.hidden = false;
   });
 
@@ -263,17 +281,26 @@ function createPhotoViewer(photos, projectTitle) {
     if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.25) step(dx < 0 ? 1 : -1);
   });
 
-  return (index, trigger) => {
-    returnTo = { trigger, x: window.scrollX, y: window.scrollY };
-    show(index);
-    dialog.showModal();
-    close.focus({ preventScroll: true });
+  return {
+    open(options) {
+      ({ photos, title } = options);
+      returnTo = { trigger: options.trigger, x: window.scrollX, y: window.scrollY, onClose: options.onClose };
+      description.replaceChildren();
+      description.hidden = !options.side;
+      dialog.classList.toggle('design-reader', !!options.side);
+      if (options.side) description.append(options.side);
+      description.scrollTop = 0;
+      dialog.scrollTop = 0;
+      previous.hidden = next.hidden = photos.length < 2;
+      show(options.index ?? 0);
+      if (!dialog.open) dialog.showModal();
+      close.focus({ preventScroll: true });
+    },
+    close: () => dialog.close(),
   };
 }
 
-function mountDocuments(attachments) {
-  if (!attachments?.length) return;
-  const list = document.querySelector('.document-list');
+function mountDocuments(attachments, list) {
   for (const { name, src } of attachments) {
     const row = element('details', 'project-file');
     const summary = element('summary', 'file-heading');
@@ -297,7 +324,65 @@ function mountDocuments(attachments) {
     });
     list.append(row);
   }
-  document.querySelector('#detail-documents').hidden = false;
+}
+
+function appendProjectText(container, body) {
+  const paragraphs = body.split(/\n\s*\n/).filter((part) => part.trim());
+  container.append(...paragraphs.map((part) => element('p', '', part.trim())));
+  return paragraphs.length;
+}
+
+function mountDesignCatalog(initialProject) {
+  mountCatalog('works');
+  const grid = document.querySelector('#catalog-grid');
+  const entries = new Map(projects.filter((project) => project.category === 'works').map((project) => [project.id, project]));
+  const catalogTitle = document.title;
+
+  function renderOpenProject(trigger) {
+    const id = new URLSearchParams(location.search).get('project');
+    const project = entries.get(id);
+    if (!project) {
+      document.title = catalogTitle;
+      photoViewer.close();
+      return;
+    }
+    document.title = `${project.title} · ${site.name}`;
+    const side = element('div', 'design-copy');
+    side.append(element('p', 'design-category', categoryLabels.works), element('h2', '', project.title));
+    if (project.description) side.append(element('p', 'design-summary', project.description));
+    if (project.body) {
+      const prose = element('div', 'project-prose');
+      appendProjectText(prose, project.body);
+      side.append(prose);
+    }
+    if (project.attachments?.length) {
+      const list = element('div', 'document-list');
+      mountDocuments(project.attachments, list);
+      side.append(element('h3', '', '项目文件'), list);
+    }
+    photoViewer.open({
+      photos: orderedPhotos(project),
+      title: project.title,
+      side,
+      trigger,
+      onClose() {
+        document.title = catalogTitle;
+        if (new URLSearchParams(location.search).get('project') !== id) return;
+        if (history.state?.openedDesignCard) history.back();
+        else history.replaceState(null, '', sectionUrl('works'));
+      },
+    });
+  }
+
+  grid.addEventListener('click', (event) => {
+    const link = event.target.closest('a[data-project-id]');
+    if (!link || event.defaultPrevented || event.button !== 0 || event.ctrlKey || event.metaKey || event.altKey || event.shiftKey) return;
+    event.preventDefault();
+    history.pushState({ openedDesignCard: true }, '', link.href);
+    renderOpenProject(link);
+  });
+  window.addEventListener('popstate', () => renderOpenProject());
+  if (initialProject) renderOpenProject();
 }
 
 async function mountUploadedApp(project) {
@@ -531,9 +616,7 @@ function mountDetail(project) {
   summary.hidden = !project.description;
   if (project.body) {
     const notes = document.querySelector('#detail-notes');
-    const paragraphs = project.body.split(/\n\s*\n/).filter((part) => part.trim());
-    notes.querySelector('.project-prose').append(...paragraphs.map((part) => element('p', '', part.trim())));
-    notes.hidden = !paragraphs.length;
+    notes.hidden = !appendProjectText(notes.querySelector('.project-prose'), project.body);
   }
   if (project.url) {
     const launch = document.querySelector('#detail-launch');
@@ -545,7 +628,10 @@ function mountDetail(project) {
     viewers[project.viewer](project);
   }
   mountGallery(project);
-  mountDocuments(project.attachments);
+  if (project.attachments?.length) {
+    mountDocuments(project.attachments, document.querySelector('#detail-documents .document-list'));
+    document.querySelector('#detail-documents').hidden = false;
+  }
   document.querySelector('#detail-view').hidden = false;
 }
 
@@ -558,7 +644,8 @@ function route() {
   }
   const projectId = query.get('project');
   const project = projects.find(({ id }) => id === projectId);
-  const category = project?.category || query.get('section');
+  const retiredDesign = projectId === 'object-study' && !project;
+  const category = project?.category || (retiredDesign ? 'works' : query.get('section'));
   const hasCategory = Object.hasOwn(categoryLabels, category);
   if (!projectId && !query.has('section')) {
     mountHomepage();
@@ -568,7 +655,11 @@ function route() {
   if (hasCategory) {
     document.querySelector(`[data-nav="${category}"]`).setAttribute('aria-current', project ? 'true' : 'page');
   }
-  if (project) {
+  if (category === 'works' && (project || !projectId || retiredDesign)) {
+    const address = project ? projectUrl(project) : sectionUrl(category);
+    if (location.search !== address || old) history.replaceState(null, '', address);
+    mountDesignCatalog(project);
+  } else if (project) {
     const address = projectUrl(project);
     if (location.search !== address || old.startsWith('project-')) history.replaceState(null, '', address);
     mountDetail(project);
@@ -584,5 +675,6 @@ function route() {
   }
 }
 
+const photoViewer = createPhotoViewer();
 applySiteSettings();
 route();

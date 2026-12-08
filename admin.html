@@ -8,10 +8,10 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title>网站管理</title>
     <link rel="icon" href="./sanrijian-logo-smooth.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./styles.css?v=project-pages">
-    <link rel="stylesheet" href="./admin.css?v=project-pages">
+    <link rel="stylesheet" href="./styles.css?v=design-cards">
+    <link rel="stylesheet" href="./admin.css?v=design-cards">
     <script src="./publish.js" defer></script>
-    <script src="./admin.js?v=project-pages" defer></script>
+    <script src="./admin.js?v=design-cards" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -73,6 +73,8 @@
             <button class="primary" id="new-project" type="button">＋ 添加项目</button>
           </div>
           <div class="project-filters filters" id="project-filters" role="group" aria-label="按栏目管理项目"></div>
+          <p class="sort-help admin-note">拖动左侧手柄调整同一栏目内的卡片顺序，也可以用方向键。</p>
+          <p id="project-order-status" class="sr-only" role="status"></p>
           <div id="project-list"></div>
         </section>
         <div class="publish-strip">
@@ -108,6 +110,8 @@
           <fieldset class="media-field" id="gallery-fields">
             <legend>项目图集</legend>
             <label>上传项目图片（可多选） <input name="gallery" type="file" accept="image/png,image/jpeg,image/webp,image/avif" multiple></label>
+            <p class="sort-help admin-note">拖动图片上的手柄调整翻图顺序。</p>
+            <p id="photo-order-status" class="sr-only" role="status"></p>
             <div class="gallery-editor" id="gallery-preview"></div>
           </fieldset>
           <fieldset class="media-field">

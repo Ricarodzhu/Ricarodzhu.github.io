@@ -34,7 +34,7 @@
 .settings-grid, .editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .settings-grid { margin: 0; padding: clamp(16px, 3vw, 25px); border: 0; min-width: 0; }
 .category-settings { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
-.project-row { display: grid; grid-template-columns: 66px minmax(0, 1fr) auto; align-items: center; padding: 13px clamp(16px, 3vw, 25px); gap: 12px; }
+.project-row { display: grid; grid-template-columns: 36px 66px minmax(0, 1fr) auto; align-items: center; padding: 13px clamp(16px, 3vw, 25px); gap: 12px; }
 .project-row + .project-row { border-top: 1px solid var(--line); }
 .project-thumb, .editor-preview, .gallery-editor img { overflow: hidden; border-radius: 7px; background: #e9eaf6; }
 .project-thumb { aspect-ratio: 1.28; }
@@ -71,6 +71,15 @@
 .gallery-editor img { width: 100%; height: auto; aspect-ratio: 1; }
 .gallery-editor input { min-height: 34px; padding: 5px; font-size: 12px; }
 .gallery-image label { margin-top: 6px; font-size: 11px; }
+.sort-help { margin: 7px clamp(12px, 3vw, 25px); }
+.media-field .sort-help { margin-inline: 0; }
+.sort-handle { display: grid; place-items: center; width: 34px; height: 36px; border: 1px solid var(--line); border-radius: 7px; background: #fffefa; color: var(--muted); cursor: grab; font-size: 20px; line-height: 1; touch-action: none; user-select: none; }
+.sort-handle:active { cursor: grabbing; }
+.sort-handle:disabled { opacity: .45; }
+.gallery-image { position: relative; }
+.gallery-image .sort-handle { position: absolute; top: 9px; left: 9px; }
+.sort-source { opacity: .48; }
+.sort-target { outline: 2px solid var(--blue); outline-offset: -2px; background: #edf0ff; }
 .attachment-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 6px; border-bottom: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
 .attachment-row:last-child { border-bottom: 0; }
 .attachment-row button { flex-shrink: 0; }
@@ -82,7 +91,7 @@
   .admin-header .about-link { display: inline-flex; }
   .workspace-top { margin-top: 24px; }
   .settings-grid, .category-settings, .editor-fields { gap: 10px; }
-  .project-row { grid-template-columns: 44px minmax(0, 1fr) auto; padding-inline: 12px; gap: 8px; }
+  .project-row { grid-template-columns: 34px 39px minmax(0, 1fr) auto; padding-inline: 10px; gap: 7px; }
   .row-actions { flex-direction: column; gap: 0; }
   .row-actions .small-action { min-height: 31px; }
   .row-actions .text-action { padding: 6px 3px 1px; font-size: 11px; }

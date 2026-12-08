@@ -7,9 +7,9 @@
     <meta name="description" content="造物场，收录我的作品、小应用与小游戏。">
     <title>造物场 · 个人创作空间</title>
     <link rel="icon" href="./sanrijian-logo-smooth.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./styles.css?v=photo-viewer">
-    <script src="./projects.js" defer></script>
-    <script src="./app.js?v=photo-viewer" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=design-cards">
+    <script src="./projects.js?v=design-cards" defer></script>
+    <script src="./app.js?v=design-cards" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
@@ -99,14 +99,17 @@
         <p class="photo-counter" role="status"></p>
         <button class="icon-button photo-close" type="button" aria-label="关闭图片预览" autofocus><span class="close-icon" aria-hidden="true"></span></button>
       </header>
-      <div class="photo-stage">
-        <button class="icon-button photo-prev" type="button" aria-label="上一张"><span class="arrow" aria-hidden="true"></span></button>
-        <figure class="photo-frame">
-          <img class="photo-full" alt="" draggable="false">
-          <p class="photo-error" role="status" hidden>图片暂时无法加载。</p>
-          <figcaption class="photo-caption" hidden></figcaption>
-        </figure>
-        <button class="icon-button photo-next" type="button" aria-label="下一张"><span class="arrow" aria-hidden="true"></span></button>
+      <div class="photo-layout">
+        <div class="photo-stage">
+          <button class="icon-button photo-prev" type="button" aria-label="上一张"><span class="arrow" aria-hidden="true"></span></button>
+          <figure class="photo-frame">
+            <img class="photo-full" alt="" draggable="false">
+            <p class="photo-error" role="status" hidden>图片暂时无法加载。</p>
+            <figcaption class="photo-caption" hidden></figcaption>
+          </figure>
+          <button class="icon-button photo-next" type="button" aria-label="下一张"><span class="arrow" aria-hidden="true"></span></button>
+        </div>
+        <aside class="design-description" aria-label="设计说明" hidden></aside>
       </div>
     </dialog>
 

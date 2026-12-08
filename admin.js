@@ -31,6 +31,80 @@ function make(tag, className, text) {
   return node;
 }
 
+function sortHandle(label, disabled = false) {
+  const handle = make('button', 'sort-handle', '⠿');
+  handle.type = 'button';
+  handle.disabled = disabled;
+  handle.setAttribute('aria-label', `排序：${label}，可按方向键移动`);
+  return handle;
+}
+
+function moveWithin(items, from, to) {
+  items.splice(to, 0, ...items.splice(from, 1));
+}
+
+function attachSorter(container, move, announcement) {
+  let drag;
+  const itemSelector = '[data-order-key]';
+  const items = (group) => [...container.children].filter((item) => item.dataset.orderGroup === group);
+
+  function apply(from, to) {
+    if (!to || from === to || from.dataset.orderGroup !== to.dataset.orderGroup) return;
+    const newKey = move(from.dataset.orderKey, to.dataset.orderKey);
+    items(from.dataset.orderGroup)
+      .find((item) => item.dataset.orderKey === newKey)
+      ?.querySelector('.sort-handle').focus({ preventScroll: true });
+    announcement.textContent = '顺序已调整。';
+  }
+
+  container.addEventListener('keydown', (event) => {
+    if (!event.target.matches('.sort-handle')) return;
+    const direction = { ArrowUp: -1, ArrowLeft: -1, ArrowDown: 1, ArrowRight: 1 }[event.key];
+    if (!direction) return;
+    event.preventDefault();
+    const item = event.target.closest(itemSelector);
+    const list = items(item.dataset.orderGroup);
+    apply(item, list[list.indexOf(item) + direction]);
+  });
+
+  container.addEventListener('pointerdown', (event) => {
+    const handle = event.target.closest('.sort-handle:not(:disabled)');
+    if (!handle || event.button !== 0 || !event.isPrimary) return;
+    drag = { id: event.pointerId, item: handle.closest(itemSelector), x: event.clientX, y: event.clientY };
+    handle.setPointerCapture(event.pointerId);
+  });
+
+  container.addEventListener('pointermove', (event) => {
+    if (drag?.id !== event.pointerId) return;
+    if (!drag.started && Math.hypot(event.clientX - drag.x, event.clientY - drag.y) < 6) return;
+    drag.started = true;
+    drag.item.classList.add('sort-source');
+    const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(itemSelector);
+    drag.target?.classList.remove('sort-target');
+    drag.target = undefined;
+    if (target !== drag.item && container.contains(target) && target.dataset.orderGroup === drag.item.dataset.orderGroup) {
+      drag.target = target;
+      target.classList.add('sort-target');
+    }
+    const scrollArea = container.closest('dialog');
+    const bounds = scrollArea?.getBoundingClientRect();
+    const nearTop = event.clientY < (bounds?.top ?? 0) + 52;
+    const nearBottom = event.clientY > (bounds?.bottom ?? window.innerHeight) - 52;
+    if (nearTop || nearBottom) (scrollArea || window).scrollBy({ top: nearTop ? -18 : 18, behavior: 'instant' });
+  });
+
+  function finish(event) {
+    if (drag?.id !== event.pointerId) return;
+    const { item, target } = drag;
+    drag = undefined;
+    item.classList.remove('sort-source');
+    target?.classList.remove('sort-target');
+    if (event.type === 'pointerup') apply(item, target);
+  }
+
+  for (const name of ['pointerup', 'pointercancel', 'lostpointercapture']) container.addEventListener(name, finish);
+}
+
 function status(node, text, tone = '') {
   node.textContent = text;
   node.classList.toggle('error', tone === 'error');
@@ -121,6 +195,8 @@ function renderProjectList() {
   }
   for (const project of shown) {
     const row = make('div', 'project-row');
+    row.dataset.orderKey = project.id;
+    row.dataset.orderGroup = project.category;
     const thumb = make('div', 'project-thumb');
     if (project.cover) addPreview(thumb, project.cover, '');
     const info = make('div');
@@ -144,7 +220,8 @@ function renderProjectList() {
       renderProjectList();
     });
     buttons.append(edit, remove);
-    row.append(thumb, info, buttons);
+    const sortable = draft.projects.some(({ id, category: group }) => group === project.category && id !== project.id);
+    row.append(sortHandle(project.title, saving || !sortable), thumb, info, buttons);
     list.append(row);
   }
 }
@@ -176,8 +253,10 @@ function changeCoverPreview() {
 function updateGalleryPreview() {
   const gallery = query('#gallery-preview');
   gallery.replaceChildren();
-  for (const item of activeProject.gallery) {
+  activeProject.gallery.forEach((item, index) => {
     const card = make('div', 'gallery-image');
+    card.dataset.orderKey = String(index);
+    card.dataset.orderGroup = 'photos';
     addPreview(card, item.src, item.alt);
     const label = make('label', '', '图片说明');
     const caption = make('input');
@@ -194,10 +273,27 @@ function updateGalleryPreview() {
       activeProject.gallery = activeProject.gallery.filter((photo) => photo !== item);
       updateGalleryPreview();
     });
-    card.append(label, remove);
+    card.append(sortHandle(item.caption || `第 ${index + 1} 张图片`, activeProject.gallery.length < 2), label, remove);
     gallery.append(card);
-  }
+  });
 }
+
+attachSorter(query('#project-list'), (from, to) => {
+  const group = draft.projects.find(({ id }) => id === from).category;
+  const ordered = draft.projects.filter(({ category }) => category === group);
+  moveWithin(ordered, ordered.findIndex(({ id }) => id === from), ordered.findIndex(({ id }) => id === to));
+  let next = 0;
+  draft.projects = draft.projects.map((project) => project.category === group ? ordered[next++] : project);
+  setDirty();
+  renderProjectList();
+  return from;
+}, query('#project-order-status'));
+
+attachSorter(query('#gallery-preview'), (from, to) => {
+  moveWithin(activeProject.gallery, Number(from), Number(to));
+  updateGalleryPreview();
+  return to;
+}, query('#photo-order-status'));
 
 function updateAttachmentList() {
   const list = query('#attachment-list');
