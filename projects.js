@@ -1,6 +1,6 @@
 const siteContent = {
   "schema": 1,
-  "revision": "59fcb865-8be0-4bd5-a266-ebbc1c58b82e",
+  "revision": "5707eb90-c527-4f9d-9b32-2c479fe4d91f",
   "site": {
     "name": "的造物场",
     "heroTitle": "把想法，做成东西。",
@@ -26,10 +26,11 @@ const siteContent = {
     {
       "id": "object-study",
       "category": "works",
-      "title": "物件档案",
-      "description": "一组关于形态、材质与光线的虚拟物件练习。",
-      "cover": "./object.webp",
-      "coverAlt": "橙色背景前的黄色方头概念摆件",
+      "title": "萌宠打工系列",
+      "description": "一组有关打工猫猫狗狗上班的故事",
+      "cover": "./uploads/87a745c9-962d-4f00-ad08-062fd60a38db.webp",
+      "coverAlt": "可爱潮玩概念摆件",
+      "example": true,
       "viewer": "gallery",
       "gallery": [
         {
@@ -51,9 +52,38 @@ const siteContent = {
           "src": "./glass.webp",
           "alt": "深蓝背景下的玻璃圆环",
           "caption": "玻璃与折射"
+        },
+        {
+          "src": "./uploads/9a214835-0327-4d4d-8543-71e417b585b0.webp",
+          "alt": "萌宠打工系列",
+          "caption": ""
+        },
+        {
+          "src": "./uploads/c65729a8-c138-49b2-a84e-7bc31ec0d786.webp",
+          "alt": "萌宠打工系列",
+          "caption": ""
+        },
+        {
+          "src": "./uploads/9f143f98-50f6-48e6-80c5-c9a6b25e3507.webp",
+          "alt": "萌宠打工系列",
+          "caption": ""
+        },
+        {
+          "src": "./uploads/5588bda7-d1e0-4e25-b8b9-07da3a8f1736.webp",
+          "alt": "萌宠打工系列",
+          "caption": ""
+        },
+        {
+          "src": "./uploads/c04d437d-b50e-46c4-a957-608a92aefbfc.webp",
+          "alt": "萌宠打工系列",
+          "caption": ""
+        },
+        {
+          "src": "./uploads/98e9735e-3856-44fc-9bb7-7ce4e2eb52cb.webp",
+          "alt": "萌宠打工系列",
+          "caption": ""
         }
-      ],
-      "example": true
+      ]
     },
     {
       "id": "palette",
