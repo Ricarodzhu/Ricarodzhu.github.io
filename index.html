@@ -7,76 +7,92 @@
     <meta name="description" content="造物场，收录我的作品、小应用与小游戏。">
     <title>造物场 · 个人创作空间</title>
     <link rel="icon" href="./sanrijian-logo-smooth.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./styles.css?v=svg-logo">
+    <link rel="stylesheet" href="./styles.css?v=project-pages">
     <script src="./projects.js" defer></script>
-    <script src="./app.js" defer></script>
+    <script src="./app.js?v=project-pages" defer></script>
   </head>
   <body>
-    <a class="skip-link" href="#projects">跳到项目索引</a>
+    <a class="skip-link" href="#main-content">跳到主要内容</a>
     <header class="site-header" id="top">
       <div class="shell header-inner">
-        <a class="brand" href="#top" aria-label="造物场首页">
+        <a class="brand" href="./" aria-label="造物场首页">
           <img class="brand-logo" src="./sanrijian-logo-smooth.svg" width="1230" height="765" alt="">
           <span data-site-name>造物场</span>
         </a>
         <nav class="nav" aria-label="主导航">
-          <a href="#works" data-nav="works">作品集</a>
-          <a href="#apps" data-nav="apps">小应用</a>
-          <a href="#games" data-nav="games">小游戏</a>
+          <a href="?section=works" data-nav="works">作品集</a>
+          <a href="?section=apps" data-nav="apps">小应用</a>
+          <a href="?section=games" data-nav="games">小游戏</a>
         </nav>
-        <a class="about-link" href="#about">关于本站 <span class="arrow ne" aria-hidden="true"></span></a>
+        <a class="about-link" href="./#about">关于本站 <span class="arrow ne" aria-hidden="true"></span></a>
       </div>
     </header>
 
-    <main>
-      <section class="hero" aria-labelledby="hero-title">
+    <main id="main-content">
+      <section class="hero" aria-labelledby="hero-title" data-home>
         <div class="stream" aria-hidden="true"><div class="stream-cards"></div></div>
         <div class="hero-copy">
           <h1 id="hero-title">把想法，做成东西<span>。</span></h1>
           <p id="hero-description">我的作品集、小应用和小游戏，都在这里。</p>
-          <a class="primary" href="#projects" data-nav="all">浏览项目 <span class="arrow down" aria-hidden="true"></span></a>
+          <a class="primary" href="#projects">浏览项目 <span class="arrow down" aria-hidden="true"></span></a>
         </div>
         <div class="hero-controls shell">
           <button class="motion-toggle icon-button" type="button" aria-label="暂停图片流" title="暂停图片流"><span class="motion-icon" aria-hidden="true"></span></button>
         </div>
       </section>
 
-      <section class="project-section shell" id="projects" aria-labelledby="project-title">
+      <section class="project-section shell" id="projects" aria-labelledby="project-title" data-home>
         <div class="section-top">
           <h2 id="project-title">项目索引</h2>
-          <div class="filters" role="group" aria-label="筛选项目">
-            <button type="button" data-filter="all" aria-pressed="true">全部</button>
-            <button type="button" data-filter="works" aria-pressed="false">作品</button>
-            <button type="button" data-filter="apps" aria-pressed="false">应用</button>
-            <button type="button" data-filter="games" aria-pressed="false">游戏</button>
-          </div>
         </div>
-        <p id="filter-status" class="sr-only" role="status"></p>
-        <div class="project-grid"></div>
-        <p class="empty-state" hidden>这一类项目还没有上线。</p>
-        <noscript><p>开启 JavaScript 后即可浏览项目和使用站内应用。</p></noscript>
+        <div class="project-grid" id="category-grid"></div>
       </section>
 
-      <section class="about shell" id="about" aria-labelledby="about-title">
+      <section class="about shell" id="about" aria-labelledby="about-title" data-home>
         <div>
           <h2 id="about-title">关于造物场</h2>
           <p id="about-description">这里收录设计作品、顺手做的小工具，以及可以直接玩的小游戏。</p>
         </div>
         <a href="#top" class="back-top">回到顶部 <span class="arrow up" aria-hidden="true"></span></a>
       </section>
+
+      <section class="shell catalog-page" id="catalog-view" aria-labelledby="catalog-title" hidden>
+        <nav class="breadcrumbs" aria-label="当前位置"><a href="./">首页</a><span id="catalog-crumb" aria-current="page"></span></nav>
+        <header class="page-heading">
+          <h1 id="catalog-title"></h1>
+          <p id="catalog-count"></p>
+        </header>
+        <div class="project-grid" id="catalog-grid"></div>
+        <p class="empty-state" id="catalog-empty" hidden>这个栏目暂时没有项目。</p>
+      </section>
+
+      <article class="shell detail-page" id="detail-view" aria-labelledby="detail-title" hidden>
+        <nav class="breadcrumbs" aria-label="当前位置"><a href="./">首页</a><a id="detail-category"></a><span id="detail-crumb" aria-current="page"></span></nav>
+        <header class="page-heading detail-heading">
+          <h1 id="detail-title"></h1>
+          <p id="detail-summary" hidden></p>
+          <a class="primary" id="detail-launch" target="_blank" rel="noopener noreferrer" hidden>打开项目 <span class="arrow ne" aria-hidden="true"></span></a>
+        </header>
+        <div id="detail-runner" class="detail-runner" hidden></div>
+        <section id="detail-notes" class="detail-block" hidden>
+          <h2>项目说明</h2>
+          <div class="project-prose"></div>
+        </section>
+        <section id="detail-photos" class="detail-block" hidden>
+          <h2>项目图片</h2>
+          <div class="image-wall"></div>
+        </section>
+        <section id="detail-documents" class="detail-block" hidden>
+          <h2>项目文件</h2>
+          <div class="document-list"></div>
+        </section>
+        <a class="about-link detail-back" id="detail-back" href="./#projects">返回栏目</a>
+      </article>
+
+      <noscript><p class="shell">开启 JavaScript 后即可浏览项目和使用站内应用。</p></noscript>
     </main>
 
     <footer class="shell footer"><span data-site-name>造物场</span><a href="./admin.html">网站管理 <span class="arrow ne" aria-hidden="true"></span></a></footer>
-
-    <dialog class="project-dialog" aria-labelledby="dialog-title">
-      <div class="dialog-inner">
-        <button class="dialog-close icon-button" aria-label="关闭项目" type="button" autofocus><span class="close-icon" aria-hidden="true"></span></button>
-        <p class="dialog-type"></p>
-        <h2 id="dialog-title"></h2>
-        <p class="dialog-description"></p>
-        <div class="dialog-body"></div>
-      </div>
-    </dialog>
 
     <template id="palette-template">
       <div class="palette-controls">

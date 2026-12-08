@@ -8,10 +8,10 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title>网站管理</title>
     <link rel="icon" href="./sanrijian-logo-smooth.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./styles.css?v=svg-logo">
-    <link rel="stylesheet" href="./admin.css">
+    <link rel="stylesheet" href="./styles.css?v=project-pages">
+    <link rel="stylesheet" href="./admin.css?v=project-pages">
     <script src="./publish.js" defer></script>
-    <script src="./admin.js" defer></script>
+    <script src="./admin.js?v=project-pages" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -72,6 +72,7 @@
             <h2 id="manage-title">项目管理</h2>
             <button class="primary" id="new-project" type="button">＋ 添加项目</button>
           </div>
+          <div class="project-filters filters" id="project-filters" role="group" aria-label="按栏目管理项目"></div>
           <div id="project-list"></div>
         </section>
         <div class="publish-strip">
@@ -89,7 +90,9 @@
           <div class="editor-fields">
             <label>项目类别 <select name="category" required></select></label>
             <label>名称 <input name="title" maxlength="54" required></label>
-            <label class="full">简介 <textarea name="description" maxlength="220" rows="2"></textarea></label>
+            <label class="full">列表简介 <textarea name="description" maxlength="220" rows="2"></textarea></label>
+            <label class="full">项目说明 <textarea name="body" maxlength="20000" rows="6" placeholder="介绍项目背景、过程和完成效果。空一行可另起一段。"></textarea></label>
+            <label class="example-toggle"><input name="example" type="checkbox"> 标记为示例</label>
           </div>
           <fieldset class="media-field">
             <legend>封面</legend>
@@ -103,14 +106,20 @@
             </div>
           </fieldset>
           <fieldset class="media-field" id="gallery-fields">
-            <legend>作品图片</legend>
-            <label>上传作品图片（可多选） <input name="gallery" type="file" accept="image/png,image/jpeg,image/webp,image/avif" multiple></label>
+            <legend>项目图集</legend>
+            <label>上传项目图片（可多选） <input name="gallery" type="file" accept="image/png,image/jpeg,image/webp,image/avif" multiple></label>
             <div class="gallery-editor" id="gallery-preview"></div>
+          </fieldset>
+          <fieldset class="media-field">
+            <legend>PDF 文件</legend>
+            <label>上传 PDF（可多选） <input name="attachments" type="file" accept=".pdf,application/pdf" multiple></label>
+            <div id="attachment-list"></div>
           </fieldset>
           <fieldset class="media-field" id="source-fields" hidden>
             <legend>打开方式</legend>
             <label>入口类型
               <select name="source">
+                <option value="none">仅展示项目详情</option>
                 <option value="url">已上线的网页链接</option>
                 <option value="document">上传单个 HTML 文件</option>
                 <option value="builtin" hidden>保留原有的站内项目</option>

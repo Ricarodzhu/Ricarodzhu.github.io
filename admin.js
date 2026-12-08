@@ -13,7 +13,8 @@ const editorStatus = query('#editor-message');
 const commitLink = query('#commit-link');
 const categoryKeys = ['works', 'apps', 'games'];
 const settingsKeys = ['name', 'heroTitle', 'heroDescription', 'projectsTitle', 'aboutTitle', 'aboutDescription'];
-const images = new Map();
+const pendingAssets = new Map();
+let selectedCategory = 'all';
 let connection;
 let draft;
 let activeProject;
@@ -45,7 +46,7 @@ function errorMessage(error) {
 
 function addPreview(parent, path, alt) {
   const image = make('img');
-  image.src = editorAssets?.get(path)?.preview || images.get(path)?.preview || path;
+  image.src = editorAssets?.get(path)?.preview || pendingAssets.get(path)?.preview || path;
   image.alt = alt || '';
   parent.append(image);
 }
@@ -55,8 +56,9 @@ function stagedFiles(projects) {
     project.cover,
     project.document,
     ...(project.gallery || []).map(({ src }) => src),
+    ...(project.attachments || []).map(({ src }) => src),
   ]));
-  return [...images].filter(([path]) => usedPaths.has(path)).map(([path, asset]) => [path.slice(2), asset.file]);
+  return [...pendingAssets].filter(([path]) => usedPaths.has(path)).map(([path, asset]) => [path.slice(2), asset.file]);
 }
 
 function releaseAssets(assets) {
@@ -96,18 +98,33 @@ settings.addEventListener('input', (event) => {
 });
 
 function renderProjectList() {
+  const filters = query('#project-filters');
+  const categoryName = (key) => settings.elements[key].value.trim() || draft.site.categoryLabels[key];
+  filters.replaceChildren(...['all', ...categoryKeys].map((key) => {
+    const button = make('button', '', key === 'all' ? '全部' : categoryName(key));
+    button.type = 'button';
+    button.disabled = saving;
+    button.setAttribute('aria-pressed', String(key === selectedCategory));
+    button.addEventListener('click', () => {
+      selectedCategory = key;
+      renderProjectList();
+      filters.querySelector('[aria-pressed="true"]').focus();
+    });
+    return button;
+  }));
   const list = query('#project-list');
+  const shown = selectedCategory === 'all' ? draft.projects : draft.projects.filter(({ category }) => category === selectedCategory);
   list.replaceChildren();
-  if (!draft.projects.length) {
-    list.append(make('p', 'list-empty', '暂无项目。'));
+  if (!shown.length) {
+    list.append(make('p', 'list-empty', '本栏目还没有项目，可以点击「添加项目」。'));
     return;
   }
-  for (const project of draft.projects) {
+  for (const project of shown) {
     const row = make('div', 'project-row');
     const thumb = make('div', 'project-thumb');
     if (project.cover) addPreview(thumb, project.cover, '');
     const info = make('div');
-    const category = settings.elements[project.category].value || draft.site.categoryLabels[project.category];
+    const category = categoryName(project.category);
     info.append(
       make('h3', '', project.title),
       make('p', '', project.example ? `${category} · 示例` : category),
@@ -135,13 +152,12 @@ function renderProjectList() {
 function previousSource(project) {
   if (project.document) return 'document';
   if (project.viewer === 'palette' || project.viewer === 'puzzle') return 'builtin';
-  return 'url';
+  return project.url ? 'url' : 'none';
 }
 
 function changeEditorFields() {
   const isWork = editor.elements.category.value === 'works';
   const source = editor.elements.source.value;
-  query('#gallery-fields').hidden = !isWork;
   query('#source-fields').hidden = isWork;
   query('#url-field').hidden = source !== 'url';
   query('#document-field').hidden = source !== 'document';
@@ -183,9 +199,28 @@ function updateGalleryPreview() {
   }
 }
 
+function updateAttachmentList() {
+  const list = query('#attachment-list');
+  list.replaceChildren();
+  for (const file of activeProject.attachments) {
+    const row = make('div', 'attachment-row');
+    const remove = make('button', 'text-action remove-project', '移除');
+    remove.type = 'button';
+    remove.setAttribute('aria-label', `移除 PDF：${file.name}`);
+    remove.addEventListener('click', () => {
+      activeProject.attachments = activeProject.attachments.filter((item) => item !== file);
+      updateAttachmentList();
+    });
+    row.append(make('span', '', file.name), remove);
+    list.append(row);
+  }
+}
+
 function openEditor(project) {
-  activeProject = project ? structuredClone(project) : { id: crypto.randomUUID(), category: 'works', gallery: [] };
+  const category = selectedCategory === 'all' ? 'works' : selectedCategory;
+  activeProject = project ? structuredClone(project) : { id: crypto.randomUUID(), category };
   activeProject.gallery ||= [];
+  activeProject.attachments ||= [];
   editorAssets = new Map();
   editor.reset();
   const categories = editor.elements.category;
@@ -197,11 +232,13 @@ function openEditor(project) {
   categories.value = activeProject.category;
   editor.elements.title.value = activeProject.title || '';
   editor.elements.description.value = activeProject.description || '';
+  editor.elements.body.value = activeProject.body || '';
+  editor.elements.example.checked = !!activeProject.example;
   editor.elements.coverAlt.value = activeProject.coverAlt || '';
   editor.elements.url.value = activeProject.url || '';
   const source = previousSource(activeProject);
   const sourceControl = editor.elements.source;
-  sourceControl.options[2].hidden = source !== 'builtin';
+  sourceControl.querySelector('option[value="builtin"]').hidden = source !== 'builtin';
   sourceControl.value = source;
   query('#document-name').textContent = activeProject.documentName ? `当前文件：${activeProject.documentName}` : '文件需包含运行所需的代码与素材。';
   query('#editor-title').textContent = project ? '编辑项目' : '添加项目';
@@ -209,6 +246,7 @@ function openEditor(project) {
   changeEditorFields();
   changeCoverPreview();
   updateGalleryPreview();
+  updateAttachmentList();
   dialog.showModal();
 }
 
@@ -232,34 +270,53 @@ async function optimizeImage(file) {
   }
 }
 
-async function chooseImages(event) {
+async function processSelection(event, message, add, update) {
   const input = event.target;
   const files = [...input.files];
-  if (!files.length || processing) return;
   input.value = '';
+  if (!files.length || processing) return;
   processing = true;
   query('#editor-apply').disabled = true;
-  status(editorStatus, '正在处理图片…');
+  status(editorStatus, message);
   const errors = [];
   try {
     for (const file of files) {
       try {
-        const blob = await optimizeImage(file);
-        const path = `./uploads/${crypto.randomUUID()}.webp`;
-        editorAssets.set(path, { file: blob, preview: URL.createObjectURL(blob) });
-        if (input.name === 'cover') activeProject.cover = path;
-        else activeProject.gallery.push({ src: path, alt: '', caption: '' });
+        await add(file);
       } catch (error) {
         errors.push(errorMessage(error));
       }
     }
-    changeCoverPreview();
-    updateGalleryPreview();
+    update();
     status(editorStatus, errors.join(' '), errors.length ? 'error' : '');
   } finally {
     processing = false;
     query('#editor-apply').disabled = false;
   }
+}
+
+function chooseImages(event) {
+  const cover = event.target.name === 'cover';
+  return processSelection(event, '正在处理图片…', async (file) => {
+    const blob = await optimizeImage(file);
+    const path = `./uploads/${crypto.randomUUID()}.webp`;
+    editorAssets.set(path, { file: blob, preview: URL.createObjectURL(blob) });
+    if (cover) activeProject.cover = path;
+    else activeProject.gallery.push({ src: path, alt: '', caption: '' });
+  }, cover ? changeCoverPreview : updateGalleryPreview);
+}
+
+function chooseAttachments(event) {
+  return processSelection(event, '正在检查 PDF 文件…', async (file) => {
+    if (file.size > 20 * 1024 * 1024) throw new Error(`「${file.name}」超过 20 MB。`);
+    const signature = await file.slice(0, 8).text();
+    if (!/\.pdf$/i.test(file.name) || !signature.startsWith('%PDF-')) {
+      throw new Error(`「${file.name}」不是有效的 PDF 文件。`);
+    }
+    const path = `./uploads/${crypto.randomUUID()}.pdf`;
+    editorAssets.set(path, { file });
+    activeProject.attachments.push({ src: path, name: file.name });
+  }, updateAttachmentList);
 }
 
 function validateDocument(file) {
@@ -295,32 +352,31 @@ function projectFromEditor() {
     category,
     title,
     description: fields.description.value.trim(),
+    body: fields.body.value.trim(),
     cover: activeProject.cover || '',
     coverAlt: fields.coverAlt.value.trim(),
-    ...(activeProject.example ? { example: true } : {}),
+    gallery: activeProject.gallery.map((photo) => ({ ...photo, alt: photo.alt || title })),
+    attachments: activeProject.attachments,
+    ...(fields.example.checked ? { example: true } : {}),
   };
 
-  if (category === 'works') {
-    const gallery = activeProject.gallery.map((photo) => ({ ...photo, alt: photo.alt || title }));
-    if (!result.cover && gallery.length) {
-      result.cover = gallery[0].src;
-      result.coverAlt ||= gallery[0].alt;
-    }
-    if (!result.cover) throw new Error('请至少上传一张作品图片或设置封面。');
-    result.viewer = 'gallery';
-    result.gallery = gallery.length ? gallery : [{ src: result.cover, alt: result.coverAlt || title }];
-  } else if (fields.source.value === 'url') {
+  if (!result.cover && result.gallery.length) {
+    result.cover = result.gallery[0].src;
+    result.coverAlt ||= result.gallery[0].alt;
+  }
+  const source = category === 'works' ? 'none' : fields.source.value;
+  if (source === 'url') {
     const raw = fields.url.value.trim();
     if (!raw.startsWith('https://')) throw new Error('请输入以 https:// 开头的项目网址。');
     const url = new URL(raw);
     if (url.username || url.password) throw new Error('项目网址不能包含登录信息。');
     result.url = url.href;
-  } else if (fields.source.value === 'document') {
+  } else if (source === 'document') {
     if (!activeProject.document) throw new Error('请选择要上传的 HTML 文件。');
     result.viewer = 'document';
     result.document = activeProject.document;
     result.documentName = activeProject.documentName;
-  } else {
+  } else if (source === 'builtin') {
     result.viewer = activeProject.viewer;
   }
   return result;
@@ -338,9 +394,10 @@ editor.addEventListener('submit', (event) => {
     const index = draft.projects.findIndex(({ id }) => id === updated.id);
     if (index < 0) draft.projects.unshift(updated);
     else draft.projects[index] = updated;
-    for (const [path, asset] of editorAssets) images.set(path, asset);
+    for (const [path, asset] of editorAssets) pendingAssets.set(path, asset);
     editorAssets.clear();
     setDirty();
+    if (selectedCategory !== 'all') selectedCategory = updated.category;
     renderProjectList();
     closeEditor();
   } catch (error) {
@@ -352,6 +409,7 @@ editor.elements.category.addEventListener('change', changeEditorFields);
 editor.elements.source.addEventListener('change', changeEditorFields);
 editor.elements.cover.addEventListener('change', chooseImages);
 editor.elements.gallery.addEventListener('change', chooseImages);
+editor.elements.attachments.addEventListener('change', chooseAttachments);
 editor.elements.document.addEventListener('change', selectDocument);
 query('#remove-cover').addEventListener('click', () => {
   activeProject.cover = '';
@@ -424,7 +482,8 @@ query('#connect-form').addEventListener('submit', async (event) => {
 logoutButton.addEventListener('click', () => {
   if (dirty && !confirm('退出连接会丢弃页面里尚未发布的更改。仍要退出吗？')) return;
   currentPublication?.abort();
-  releaseAssets(images);
+  releaseAssets(pendingAssets);
+  selectedCategory = 'all';
   connection = draft = undefined;
   dirty = false;
   saveButton.disabled = true;
@@ -456,7 +515,7 @@ saveButton.addEventListener('click', async () => {
     connection.sha = saved.sha;
     draft = data;
     dirty = false;
-    releaseAssets(images);
+    releaseAssets(pendingAssets);
     commitLink.href = `https://github.com/${repositoryOwner}/${repositoryName}/commit/${saved.commit}`;
     commitLink.hidden = false;
     status(publishStatus, '已提交到 GitHub，正在等待 Pages 发布…');

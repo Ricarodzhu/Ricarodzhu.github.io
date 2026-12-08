@@ -30,6 +30,7 @@
 .panel-heading { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 17px clamp(16px, 3vw, 25px); border-bottom: 1px solid var(--line); }
 .panel-heading h2 { margin: 0; font-size: 22px; letter-spacing: -.04em; }
 .panel-heading .primary { min-height: 40px; white-space: nowrap; }
+.project-filters { width: max-content; margin: 14px clamp(12px, 3vw, 25px) 9px; max-width: calc(100% - 24px); }
 .settings-grid, .editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .settings-grid { margin: 0; padding: clamp(16px, 3vw, 25px); border: 0; min-width: 0; }
 .category-settings { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
@@ -53,9 +54,12 @@
 .admin-status.error { color: #a12626; }
 .admin-status.success { color: #22693e; }
 #commit-link { display: inline-flex; align-items: center; gap: 4px; margin-top: 3px; font-size: 12px; }
+.admin-dialog { width: min(850px, calc(100% - 24px)); }
 .admin-dialog .dialog-inner { padding: clamp(18px, 5vw, 32px); }
 .admin-dialog h2 { margin-bottom: 17px; }
 .editor-fields .full { grid-column: 1 / -1; }
+.admin-dialog .example-toggle { display: flex; align-items: center; gap: 8px; }
+.admin-dialog .example-toggle input { width: 16px; min-height: 16px; margin: 0; accent-color: var(--blue); }
 .media-field { min-width: 0; margin: 15px 0 0; padding: 10px; border: 1px solid var(--line); border-radius: 10px; }
 .media-field legend { padding: 0 5px; font-size: 13px; font-weight: 750; }
 .cover-editor { display: grid; grid-template-columns: 110px minmax(0, 1fr); gap: 12px; align-items: start; }
@@ -67,6 +71,9 @@
 .gallery-editor img { width: 100%; height: auto; aspect-ratio: 1; }
 .gallery-editor input { min-height: 34px; padding: 5px; font-size: 12px; }
 .gallery-image label { margin-top: 6px; font-size: 11px; }
+.attachment-row { display: flex; align-items: center; justify-content: space-between; gap: 12px; padding-block: 6px; border-bottom: 1px solid var(--line); font-size: 13px; overflow-wrap: anywhere; }
+.attachment-row:last-child { border-bottom: 0; }
+.attachment-row button { flex-shrink: 0; }
 .editor-actions { justify-content: end; margin-top: 16px; }
 #editor-message:not(:empty) { margin-top: 13px; }
 
