@@ -636,6 +636,11 @@ function mountDetail(project) {
     launch.href = project.url;
     launch.hidden = false;
   }
+  if (/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/.test(project.repository)) {
+    const source = document.querySelector('#detail-repository');
+    source.href = project.repository;
+    source.hidden = false;
+  }
   if (Object.hasOwn(viewers, project.viewer)) {
     toolArea.hidden = false;
     viewers[project.viewer](project);

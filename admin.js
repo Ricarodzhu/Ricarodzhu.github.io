@@ -476,6 +476,7 @@ function projectFromEditor(previous) {
   else if (category === 'works' && result.cover && !previous?.cover && !previous?.gallery?.length) {
     result.uploadedAt = new Date().toISOString();
   }
+  if (activeProject.repository) result.repository = activeProject.repository;
   const source = category === 'works' ? 'none' : fields.source.value;
   if (source === 'url') {
     const raw = fields.url.value.trim();

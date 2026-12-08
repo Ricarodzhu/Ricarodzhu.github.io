@@ -7,9 +7,9 @@
     <meta name="description" content="造物场，收录我的作品、小应用与小游戏。">
     <title>造物场 · 个人创作空间</title>
     <link rel="icon" href="./sanrijian-logo-smooth.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./styles.css?v=design-import">
-    <script src="./projects.js?v=design-import" defer></script>
-    <script src="./app.js?v=design-import" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=open-source-projects">
+    <script src="./projects.js?v=open-source-projects" defer></script>
+    <script src="./app.js?v=open-source-projects" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
@@ -71,7 +71,10 @@
         <header class="page-heading detail-heading">
           <h1 id="detail-title"></h1>
           <p id="detail-summary" hidden></p>
-          <a class="primary" id="detail-launch" target="_blank" rel="noopener noreferrer" hidden>打开项目 <span class="arrow ne" aria-hidden="true"></span></a>
+          <div class="detail-links">
+            <a class="primary" id="detail-launch" target="_blank" rel="noopener noreferrer" hidden>打开项目 <span class="arrow ne" aria-hidden="true"></span></a>
+            <a class="small-action" id="detail-repository" target="_blank" rel="noopener noreferrer" hidden>GitHub 源码 <span class="arrow ne" aria-hidden="true"></span></a>
+          </div>
         </header>
         <div id="detail-runner" class="detail-runner" hidden></div>
         <section id="detail-notes" class="detail-block" hidden>
