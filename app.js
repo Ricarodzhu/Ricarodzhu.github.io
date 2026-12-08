@@ -128,6 +128,10 @@ function sectionUrl(category) {
   return `?section=${encodeURIComponent(category)}`;
 }
 
+function projectUrl(project) {
+  return `${sectionUrl(project.category)}&project=${encodeURIComponent(project.id)}`;
+}
+
 function mountHomepage() {
   const grid = document.querySelector('#category-grid');
   const defaults = { works: './object.webp', apps: './swatches.webp', games: './tiles.webp' };
@@ -156,7 +160,7 @@ function mountCatalog(category) {
   document.querySelector('#catalog-empty').hidden = entries.length > 0;
   document.querySelector('#catalog-grid').replaceChildren(...entries.map((project) => makeCard({
     title: project.title,
-    href: `?project=${encodeURIComponent(project.id)}`,
+    href: projectUrl(project),
     coverPath: project.cover || project.gallery?.[0]?.src,
     coverAlt: project.coverAlt,
     label: project.example ? '示例' : '',
@@ -172,19 +176,99 @@ function mountGallery(project) {
   }
   if (!photos.length) return;
   const gallery = document.querySelector('.image-wall');
-  for (const item of photos) {
+  const openPhoto = createPhotoViewer(photos, project.title);
+  photos.forEach((item, index) => {
     const figure = element('figure');
-    const link = element('a');
-    link.href = item.src;
-    link.target = '_blank';
-    link.rel = 'noopener';
-    link.setAttribute('aria-label', `打开原图：${item.caption || item.alt || project.title}`);
-    link.append(artwork(item.src, item.alt || project.title, true));
-    figure.append(link);
+    const button = element('button', 'photo-thumbnail');
+    button.type = 'button';
+    button.setAttribute('aria-label', `放大第 ${index + 1} 张：${item.caption || item.alt || project.title}`);
+    button.setAttribute('aria-haspopup', 'dialog');
+    button.append(artwork(item.src, item.alt || project.title, true));
+    button.addEventListener('click', () => openPhoto(index, button));
+    figure.append(button);
     if (item.caption) figure.append(element('figcaption', '', item.caption));
     gallery.append(figure);
-  }
+  });
   document.querySelector('#detail-photos').hidden = false;
+}
+
+function createPhotoViewer(photos, projectTitle) {
+  const dialog = document.querySelector('#photo-viewer');
+  const stage = dialog.querySelector('.photo-stage');
+  const frame = dialog.querySelector('.photo-frame');
+  const image = dialog.querySelector('.photo-full');
+  const caption = dialog.querySelector('.photo-caption');
+  const counter = dialog.querySelector('.photo-counter');
+  const error = dialog.querySelector('.photo-error');
+  const previous = dialog.querySelector('.photo-prev');
+  const next = dialog.querySelector('.photo-next');
+  const close = dialog.querySelector('.photo-close');
+  let position = 0;
+  let returnTo;
+  let gesture;
+
+  function show(index) {
+    position = (index + photos.length) % photos.length;
+    const photo = photos[position];
+    image.hidden = false;
+    image.src = photo.src;
+    image.alt = photo.alt || photo.caption || projectTitle;
+    error.hidden = true;
+    caption.textContent = photo.caption || '';
+    caption.hidden = !photo.caption;
+    counter.textContent = `第 ${position + 1} 张，共 ${photos.length} 张`;
+  }
+
+  function step(direction) {
+    if (photos.length > 1) show(position + direction);
+  }
+
+  function restorePosition() {
+    gesture = undefined;
+    if (!returnTo) return;
+    const { trigger, x, y } = returnTo;
+    returnTo = undefined;
+    trigger.focus({ preventScroll: true });
+    window.scrollTo({ left: x, top: y, behavior: 'instant' });
+  }
+
+  previous.hidden = next.hidden = photos.length < 2;
+  previous.addEventListener('click', () => step(-1));
+  next.addEventListener('click', () => step(1));
+  close.addEventListener('click', () => dialog.close());
+  dialog.addEventListener('close', restorePosition);
+  stage.addEventListener('click', (event) => {
+    if (event.target === stage) dialog.close();
+  });
+  dialog.addEventListener('keydown', (event) => {
+    if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+    event.preventDefault();
+    step(event.key === 'ArrowLeft' ? -1 : 1);
+  });
+  image.addEventListener('error', () => {
+    image.hidden = true;
+    error.hidden = false;
+  });
+
+  frame.addEventListener('pointerdown', (event) => {
+    if (event.pointerType !== 'touch' || photos.length < 2) return;
+    gesture = event.isPrimary ? { id: event.pointerId, x: event.clientX, y: event.clientY } : undefined;
+  });
+  frame.addEventListener('pointercancel', () => { gesture = undefined; });
+  frame.addEventListener('pointerup', (event) => {
+    if (!gesture || gesture.id !== event.pointerId) return;
+    const dx = event.clientX - gesture.x;
+    const dy = event.clientY - gesture.y;
+    gesture = undefined;
+    if (Math.abs(dx) > 44 && Math.abs(dx) > Math.abs(dy) * 1.25) step(dx < 0 ? 1 : -1);
+  });
+
+  return (index, trigger) => {
+    returnTo = { trigger, x: window.scrollX, y: window.scrollY };
+    show(index);
+    dialog.showModal();
+    close.focus({ preventScroll: true });
+  };
 }
 
 function mountDocuments(attachments) {
@@ -471,7 +555,6 @@ function route() {
   if (!query.has('project') && !query.has('section')) {
     if (old.startsWith('project-')) query.set('project', old.slice(8));
     else if (Object.hasOwn(categoryLabels, old)) query.set('section', old);
-    if (query.has('project') || query.has('section')) history.replaceState(null, '', `?${query}`);
   }
   const projectId = query.get('project');
   const project = projects.find(({ id }) => id === projectId);
@@ -485,9 +568,14 @@ function route() {
   if (hasCategory) {
     document.querySelector(`[data-nav="${category}"]`).setAttribute('aria-current', project ? 'true' : 'page');
   }
-  if (project) mountDetail(project);
-  else if (!projectId && hasCategory) mountCatalog(category);
-  else {
+  if (project) {
+    const address = projectUrl(project);
+    if (location.search !== address || old.startsWith('project-')) history.replaceState(null, '', address);
+    mountDetail(project);
+  } else if (!projectId && hasCategory) {
+    if (old === category) history.replaceState(null, '', sectionUrl(category));
+    mountCatalog(category);
+  } else {
     const empty = document.querySelector('#catalog-empty');
     empty.textContent = '这个页面暂时无法找到。';
     empty.hidden = false;

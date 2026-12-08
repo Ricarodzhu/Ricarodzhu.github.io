@@ -7,9 +7,9 @@
     <meta name="description" content="造物场，收录我的作品、小应用与小游戏。">
     <title>造物场 · 个人创作空间</title>
     <link rel="icon" href="./sanrijian-logo-smooth.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./styles.css?v=project-pages">
+    <link rel="stylesheet" href="./styles.css?v=photo-viewer">
     <script src="./projects.js" defer></script>
-    <script src="./app.js?v=project-pages" defer></script>
+    <script src="./app.js?v=photo-viewer" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
@@ -62,7 +62,7 @@
           <h1 id="catalog-title"></h1>
           <p id="catalog-count"></p>
         </header>
-        <div class="project-grid" id="catalog-grid"></div>
+        <div class="catalog-cards" id="catalog-grid"></div>
         <p class="empty-state" id="catalog-empty" hidden>这个栏目暂时没有项目。</p>
       </section>
 
@@ -93,6 +93,22 @@
     </main>
 
     <footer class="shell footer"><span data-site-name>造物场</span><a href="./admin.html">网站管理 <span class="arrow ne" aria-hidden="true"></span></a></footer>
+
+    <dialog class="photo-viewer" id="photo-viewer" aria-label="项目图片预览">
+      <header class="photo-toolbar">
+        <p class="photo-counter" role="status"></p>
+        <button class="icon-button photo-close" type="button" aria-label="关闭图片预览" autofocus><span class="close-icon" aria-hidden="true"></span></button>
+      </header>
+      <div class="photo-stage">
+        <button class="icon-button photo-prev" type="button" aria-label="上一张"><span class="arrow" aria-hidden="true"></span></button>
+        <figure class="photo-frame">
+          <img class="photo-full" alt="" draggable="false">
+          <p class="photo-error" role="status" hidden>图片暂时无法加载。</p>
+          <figcaption class="photo-caption" hidden></figcaption>
+        </figure>
+        <button class="icon-button photo-next" type="button" aria-label="下一张"><span class="arrow" aria-hidden="true"></span></button>
+      </div>
+    </dialog>
 
     <template id="palette-template">
       <div class="palette-controls">
