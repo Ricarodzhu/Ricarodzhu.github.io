@@ -1,6 +1,6 @@
 const siteContent = {
   "schema": 1,
-  "revision": "60897bcc-6132-4499-ba77-747810c161e8",
+  "revision": "8eb76802-7146-4f85-a252-2c603df642f7",
   "site": {
     "name": "的造物场",
     "heroTitle": "把想法，做成东西。",
@@ -67,7 +67,8 @@ const siteContent = {
           "caption": ""
         }
       ],
-      "attachments": []
+      "attachments": [],
+      "uploadedAt": "2026-12-08T02:14:58.000Z"
     },
     {
       "id": "palette",

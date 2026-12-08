@@ -6,6 +6,9 @@ const editor = query('#editor');
 const dialog = query('.admin-dialog');
 const saveButton = query('#publish');
 const addButton = query('#new-project');
+const importButton = query('#import-designs');
+const designFiles = query('#design-files');
+const importStatus = query('#import-status');
 const logoutButton = query('#logout');
 const accountStatus = query('#connection-message');
 const publishStatus = query('#publish-status');
@@ -22,6 +25,7 @@ let editorAssets;
 let dirty = false;
 let saving = false;
 let processing = false;
+let importing = false;
 let currentPublication;
 
 function make(tag, className, text) {
@@ -82,7 +86,7 @@ function attachSorter(container, move, announcement) {
     const target = document.elementFromPoint(event.clientX, event.clientY)?.closest(itemSelector);
     drag.target?.classList.remove('sort-target');
     drag.target = undefined;
-    if (target !== drag.item && container.contains(target) && target.dataset.orderGroup === drag.item.dataset.orderGroup) {
+    if (target && target !== drag.item && container.contains(target) && target.dataset.orderGroup === drag.item.dataset.orderGroup) {
       drag.target = target;
       target.classList.add('sort-target');
     }
@@ -145,7 +149,7 @@ function releaseAssets(assets) {
 function setDirty() {
   currentPublication?.abort();
   dirty = true;
-  saveButton.disabled = saving;
+  saveButton.disabled = saving || importing;
   status(publishStatus, '有更改尚未发布。');
 }
 
@@ -172,12 +176,13 @@ settings.addEventListener('input', (event) => {
 });
 
 function renderProjectList() {
+  const locked = saving || importing;
   const filters = query('#project-filters');
   const categoryName = (key) => settings.elements[key].value.trim() || draft.site.categoryLabels[key];
   filters.replaceChildren(...['all', ...categoryKeys].map((key) => {
     const button = make('button', '', key === 'all' ? '全部' : categoryName(key));
     button.type = 'button';
-    button.disabled = saving;
+    button.disabled = locked;
     button.setAttribute('aria-pressed', String(key === selectedCategory));
     button.addEventListener('click', () => {
       selectedCategory = key;
@@ -209,7 +214,7 @@ function renderProjectList() {
     const edit = make('button', 'small-action', '编辑');
     const remove = make('button', 'text-action remove-project', '移出列表');
     edit.type = remove.type = 'button';
-    edit.disabled = remove.disabled = saving;
+    edit.disabled = remove.disabled = locked;
     edit.setAttribute('aria-label', `编辑${project.title}`);
     remove.setAttribute('aria-label', `移出${project.title}`);
     edit.addEventListener('click', () => openEditor(project));
@@ -221,7 +226,7 @@ function renderProjectList() {
     });
     buttons.append(edit, remove);
     const sortable = draft.projects.some(({ id, category: group }) => group === project.category && id !== project.id);
-    row.append(sortHandle(project.title, saving || !sortable), thumb, info, buttons);
+    row.append(sortHandle(project.title, locked || !sortable), thumb, info, buttons);
     list.append(row);
   }
 }
@@ -366,6 +371,14 @@ async function optimizeImage(file) {
   }
 }
 
+async function prepareImage(file) {
+  const blob = await optimizeImage(file);
+  return {
+    path: `./uploads/${crypto.randomUUID()}.webp`,
+    asset: { file: blob, preview: URL.createObjectURL(blob) },
+  };
+}
+
 async function processSelection(event, message, add, update) {
   const input = event.target;
   const files = [...input.files];
@@ -394,9 +407,8 @@ async function processSelection(event, message, add, update) {
 function chooseImages(event) {
   const cover = event.target.name === 'cover';
   return processSelection(event, '正在处理图片…', async (file) => {
-    const blob = await optimizeImage(file);
-    const path = `./uploads/${crypto.randomUUID()}.webp`;
-    editorAssets.set(path, { file: blob, preview: URL.createObjectURL(blob) });
+    const { path, asset } = await prepareImage(file);
+    editorAssets.set(path, asset);
     if (cover) activeProject.cover = path;
     else activeProject.gallery.push({ src: path, alt: '', caption: '' });
   }, cover ? changeCoverPreview : updateGalleryPreview);
@@ -438,7 +450,7 @@ function selectDocument(event) {
   }
 }
 
-function projectFromEditor() {
+function projectFromEditor(previous) {
   const fields = editor.elements;
   const title = fields.title.value.trim();
   const category = fields.category.value;
@@ -459,6 +471,10 @@ function projectFromEditor() {
   if (!result.cover && result.gallery.length) {
     result.cover = result.gallery[0].src;
     result.coverAlt ||= result.gallery[0].alt;
+  }
+  if (activeProject.uploadedAt) result.uploadedAt = activeProject.uploadedAt;
+  else if (category === 'works' && result.cover && !previous?.cover && !previous?.gallery?.length) {
+    result.uploadedAt = new Date().toISOString();
   }
   const source = category === 'works' ? 'none' : fields.source.value;
   if (source === 'url') {
@@ -486,8 +502,8 @@ editor.addEventListener('submit', (event) => {
   event.preventDefault();
   if (processing) return;
   try {
-    const updated = projectFromEditor();
-    const index = draft.projects.findIndex(({ id }) => id === updated.id);
+    const index = draft.projects.findIndex(({ id }) => id === activeProject.id);
+    const updated = projectFromEditor(draft.projects[index]);
     if (index < 0) draft.projects.unshift(updated);
     else draft.projects[index] = updated;
     for (const [path, asset] of editorAssets) pendingAssets.set(path, asset);
@@ -587,23 +603,67 @@ logoutButton.addEventListener('click', () => {
   query('#workspace').hidden = true;
   query('#connection').hidden = false;
   status(accountStatus, '');
+  status(importStatus, '');
   query('#token').focus();
 });
 
-function busy(isBusy) {
-  saving = isBusy;
-  saveButton.disabled = isBusy || !dirty;
-  addButton.disabled = logoutButton.disabled = isBusy;
-  settings.querySelector('fieldset').disabled = isBusy;
+function syncWorkspace() {
+  const locked = saving || importing;
+  saveButton.disabled = locked || !dirty;
+  addButton.disabled = importButton.disabled = logoutButton.disabled = locked;
+  settings.querySelector('fieldset').disabled = locked;
   renderProjectList();
 }
 
+importButton.addEventListener('click', () => designFiles.click());
+designFiles.addEventListener('change', async () => {
+  const files = [...designFiles.files];
+  designFiles.value = '';
+  if (!files.length || !connection || saving || importing) return;
+  importing = true;
+  syncWorkspace();
+  const cards = [];
+  const errors = [];
+  const uploadedAt = new Date().toISOString();
+  try {
+    for (const [index, file] of files.entries()) {
+      status(importStatus, `正在处理第 ${index + 1} / ${files.length} 张图片…`);
+      try {
+        const { path, asset } = await prepareImage(file);
+        const name = file.name.replace(/\.[^.]*$/, '').trim();
+        const title = name.slice(0, 54).trim() || '未命名设计';
+        cards.push({
+          id: crypto.randomUUID(), category: 'works', title, uploadedAt,
+          cover: path, coverAlt: title, gallery: [{ src: path, alt: title }],
+        });
+        pendingAssets.set(path, asset);
+      } catch (error) {
+        errors.push(errorMessage(error));
+      }
+    }
+    if (cards.length) {
+      draft.projects = [...cards, ...draft.projects];
+      selectedCategory = 'works';
+      setDirty();
+    }
+    const result = cards.length
+      ? `已生成 ${cards.length} 张待发布的设计卡片。可逐张编辑，也可以直接保存并发布。`
+      : '没有生成设计卡片。';
+    status(importStatus, [result, ...errors].join(' '), errors.length ? 'error' : 'success');
+  } finally {
+    importing = false;
+    syncWorkspace();
+    importButton.focus({ preventScroll: true });
+  }
+});
+
 addButton.addEventListener('click', () => openEditor());
 saveButton.addEventListener('click', async () => {
-  if (!connection || saving || !dirty) return;
+  if (!connection || saving || importing || !dirty) return;
   const site = readSettings();
   if (!site) return;
-  busy(true);
+  saving = true;
+  syncWorkspace();
   status(publishStatus, '正在检查仓库版本…');
   const data = { ...draft, revision: crypto.randomUUID(), site };
   try {
@@ -619,10 +679,11 @@ saveButton.addEventListener('click', async () => {
   } catch (error) {
     status(publishStatus, errorMessage(error), 'error');
   } finally {
-    busy(false);
+    saving = false;
+    syncWorkspace();
   }
 });
 
 window.addEventListener('beforeunload', (event) => {
-  if (dirty || saving) event.preventDefault();
+  if (dirty || saving || importing) event.preventDefault();
 });

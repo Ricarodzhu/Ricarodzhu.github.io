@@ -179,6 +179,10 @@ function orderedPhotos(project) {
   return project.cover ? [{ src: project.cover, alt: project.coverAlt || project.title }] : [];
 }
 
+const uploadDateFormat = new Intl.DateTimeFormat('zh-CN', {
+  dateStyle: 'long', timeStyle: 'short', timeZone: 'Asia/Shanghai',
+});
+
 function mountGallery(project) {
   const photos = orderedPhotos(project);
   if (!photos.length) return;
@@ -237,7 +241,9 @@ function createPhotoViewer() {
   }
 
   function step(direction) {
-    if (photos.length > 1) show(position + direction);
+    if (photos.length < 2) return;
+    show(position + direction);
+    if (dialog.classList.contains('design-reader')) dialog.scrollTop = 0;
   }
 
   function restorePosition() {
@@ -289,11 +295,10 @@ function createPhotoViewer() {
       description.hidden = !options.side;
       dialog.classList.toggle('design-reader', !!options.side);
       if (options.side) description.append(options.side);
-      description.scrollTop = 0;
-      dialog.scrollTop = 0;
       previous.hidden = next.hidden = photos.length < 2;
       show(options.index ?? 0);
       if (!dialog.open) dialog.showModal();
+      dialog.scrollTop = 0;
       close.focus({ preventScroll: true });
     },
     close: () => dialog.close(),
@@ -348,7 +353,15 @@ function mountDesignCatalog(initialProject) {
     }
     document.title = `${project.title} · ${site.name}`;
     const side = element('div', 'design-copy');
-    side.append(element('p', 'design-category', categoryLabels.works), element('h2', '', project.title));
+    side.append(element('h2', '', project.title));
+    const uploadedAt = Date.parse(project.uploadedAt);
+    if (Number.isFinite(uploadedAt)) {
+      const date = element('time', 'design-upload-date', uploadDateFormat.format(uploadedAt));
+      date.dateTime = project.uploadedAt;
+      const metadata = element('p', 'design-meta', '上传于 ');
+      metadata.append(date);
+      side.append(metadata);
+    }
     if (project.description) side.append(element('p', 'design-summary', project.description));
     if (project.body) {
       const prose = element('div', 'project-prose');

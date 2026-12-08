@@ -8,10 +8,10 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title>网站管理</title>
     <link rel="icon" href="./sanrijian-logo-smooth.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./styles.css?v=design-cards">
-    <link rel="stylesheet" href="./admin.css?v=design-cards">
+    <link rel="stylesheet" href="./styles.css?v=design-import">
+    <link rel="stylesheet" href="./admin.css?v=design-import">
     <script src="./publish.js" defer></script>
-    <script src="./admin.js?v=design-cards" defer></script>
+    <script src="./admin.js?v=design-import" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -70,8 +70,14 @@
         <section class="panel" aria-labelledby="manage-title">
           <div class="panel-heading">
             <h2 id="manage-title">项目管理</h2>
-            <button class="primary" id="new-project" type="button">＋ 添加项目</button>
+            <div class="panel-actions">
+              <button class="small-action" id="import-designs" type="button" aria-describedby="import-help">批量新建设计卡片</button>
+              <input id="design-files" type="file" accept="image/png,image/jpeg,image/webp,image/avif" multiple hidden>
+              <button class="primary" id="new-project" type="button">＋ 添加项目</button>
+            </div>
           </div>
+          <p id="import-help" class="sr-only">每张图片创建一张待发布卡片。可再编辑卡片，添加详情图和文字。</p>
+          <p id="import-status" class="admin-status" role="status"></p>
           <div class="project-filters filters" id="project-filters" role="group" aria-label="按栏目管理项目"></div>
           <p class="sort-help admin-note">拖动左侧手柄调整同一栏目内的卡片顺序，也可以用方向键。</p>
           <p id="project-order-status" class="sr-only" role="status"></p>
