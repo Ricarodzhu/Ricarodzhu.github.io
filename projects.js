@@ -1,10 +1,10 @@
 const siteContent = {
   "schema": 1,
-  "revision": "241b3689-fb25-475e-ac75-ab30906e4847",
+  "revision": "59fcb865-8be0-4bd5-a266-ebbc1c58b82e",
   "site": {
-    "name": "造物场",
+    "name": "的造物场",
     "heroTitle": "把想法，做成东西。",
-    "heroDescription": "设计、小应用和小游戏，都在这里。",
+    "heroDescription": "设计、应用和游戏，都在这里。",
     "projectsTitle": "项目索引",
     "aboutTitle": "关于造物场",
     "aboutDescription": "这里收录设计作品、顺手做的小工具，以及可以直接玩的小游戏。",
