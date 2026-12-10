@@ -37,13 +37,18 @@ jobs:
           destination: ./_site
       - name: Include self-hosted applications and games
         run: |
+          site_out="$RUNNER_TEMP/pages-output"
+          mkdir -p "$site_out"
+          cp -R _site/. "$site_out/"
           for archive in tool-*.zip; do
             [ -f "$archive" ] || continue
-            unzip -oq "$archive" -d _site
-            rm -f "_site/$archive"
+            unzip -oq "$archive" -d "$site_out"
+            rm -f "$site_out/$archive"
           done
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ runner.temp }}/pages-output
 
   # Deployment job
   deploy:
