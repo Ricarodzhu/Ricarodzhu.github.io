@@ -8,10 +8,11 @@
     <meta http-equiv="Content-Security-Policy" content="default-src 'self'; img-src 'self' blob:; connect-src 'self' https://api.github.com; object-src 'none'; base-uri 'none'; form-action 'none'">
     <title>网站管理</title>
     <link rel="icon" href="./sanrijian-logo-smooth.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./styles.css?v=design-import">
-    <link rel="stylesheet" href="./admin.css?v=design-import">
+    <link rel="stylesheet" href="./styles.css?v=local-projects">
+    <link rel="stylesheet" href="./admin.css?v=local-projects">
     <script src="./publish.js" defer></script>
-    <script src="./admin.js?v=open-source-projects" defer></script>
+    <script src="./catalog.js?v=local-projects" defer></script>
+    <script src="./admin.js?v=local-projects" defer></script>
   </head>
   <body>
     <header class="site-header">
@@ -61,6 +62,7 @@
                 <label>作品集栏目 <input name="works" required maxlength="12"></label>
                 <label>小应用栏目 <input name="apps" required maxlength="12"></label>
                 <label>小游戏栏目 <input name="games" required maxlength="12"></label>
+                <label>外部资源栏目 <input name="resources" required maxlength="12"></label>
               </div>
               <label>关于区标题 <input name="aboutTitle" required maxlength="24"></label>
               <label>关于区简介 <input name="aboutDescription" maxlength="180"></label>
@@ -127,15 +129,19 @@
           </fieldset>
           <fieldset class="media-field" id="source-fields" hidden>
             <legend>打开方式</legend>
-            <label>入口类型
+            <label id="local-source-field">站内入口
               <select name="source">
                 <option value="none">仅展示项目详情</option>
-                <option value="url">已上线的网页链接</option>
                 <option value="document">上传单个 HTML 文件</option>
                 <option value="builtin" hidden>保留原有的站内项目</option>
               </select>
             </label>
-            <label id="url-field">项目网址 <input name="url" type="url" placeholder="https://"></label>
+            <label id="resource-type-field" hidden>外部资源分类 <select name="resourceType">
+              <option value="apps">应用</option>
+              <option value="games">游戏</option>
+              <option value="videos">视频</option>
+            </select></label>
+            <label id="url-field" hidden>外部网址 <input name="url" type="url" placeholder="https://"></label>
             <div id="document-field" hidden>
               <label>HTML 文件 <input name="document" type="file" accept=".html,.htm,text/html"></label>
               <p id="document-name" class="admin-note">文件需包含运行所需的代码与素材。</p>

@@ -37,7 +37,7 @@
 .project-filters { width: max-content; margin: 14px clamp(12px, 3vw, 25px) 9px; max-width: calc(100% - 24px); }
 .settings-grid, .editor-fields { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
 .settings-grid { margin: 0; padding: clamp(16px, 3vw, 25px); border: 0; min-width: 0; }
-.category-settings { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.category-settings { grid-column: 1 / -1; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; }
 .project-row { display: grid; grid-template-columns: 36px 66px minmax(0, 1fr) auto; align-items: center; padding: 13px clamp(16px, 3vw, 25px); gap: 12px; }
 .project-row + .project-row { border-top: 1px solid var(--line); }
 .project-thumb, .editor-preview, .gallery-editor img { overflow: hidden; border-radius: 7px; background: #e9eaf6; }
@@ -94,6 +94,7 @@
   .admin-shell { width: calc(100% - 26px); }
   .admin-header .about-link { display: inline-flex; }
   .workspace-top { margin-top: 24px; }
+  .category-settings { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .panel-heading { flex-wrap: wrap; }
   .panel-actions { justify-content: start; }
   .settings-grid, .category-settings, .editor-fields { gap: 10px; }

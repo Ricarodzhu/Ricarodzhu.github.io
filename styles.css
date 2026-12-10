@@ -184,7 +184,7 @@ img { display: block; width: 100%; }
 .filters button { max-width: 100%; border: 0; background: transparent; color: var(--muted); border-radius: 999px; min-height: 36px; padding: 0 16px; font-size: 13px; overflow-wrap: anywhere; }
 .filters button:hover { color: var(--blue); }
 .filters button[aria-pressed="true"] { background: var(--ink); color: white; }
-.project-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 26px; }
+.project-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 26px; }
 .project-card { min-width: 0; }
 .project-link { display: block; text-align: left; }
 .cover { overflow: hidden; aspect-ratio: 1.62; border-radius: 11px; background: #e9e8e3; }
@@ -227,6 +227,10 @@ img { display: block; width: 100%; }
 .catalog-cards .project-meta + .project-heading { margin-top: 0; }
 .catalog-cards .project-description { margin: -5px 13px 15px; overflow-wrap: anywhere; }
 .catalog-cards .project-launch { flex-basis: 28px; width: 28px; height: 28px; }
+.resource-filters { display: flex; flex-wrap: wrap; width: fit-content; margin-bottom: 24px; }
+.resource-filters a { padding: 8px 14px; border-radius: 999px; color: var(--muted); font-size: 13px; }
+.resource-filters a:hover { color: var(--ink); }
+.resource-filters a[aria-current] { background: var(--ink); color: #fff; }
 .breadcrumbs { display: flex; flex-wrap: wrap; align-items: baseline; gap: 8px 12px; color: var(--muted); font-size: 13px; overflow-wrap: anywhere; }
 .breadcrumbs a { text-decoration: underline; text-underline-offset: 4px; }
 .breadcrumbs a:hover { color: var(--blue); }
@@ -348,6 +352,7 @@ html:has(.photo-viewer[open]) { overflow: hidden; scrollbar-gutter: stable; }
 .close-icon::after { transform: rotate(-45deg); }
 .project-dialog h2 { margin: 0 44px 0 0; font-size: clamp(27px, 5.2vw, 42px); letter-spacing: -.04em; }
 .uploaded-app iframe { display: block; width: 100%; height: min(65dvh, 690px); border: 1px solid var(--line); border-radius: 10px; background: white; }
+.hosted-app iframe { height: clamp(460px, 78dvh, 880px); }
 .palette-controls, .puzzle-controls, .tool-bottom { display: flex; align-items: center; flex-wrap: wrap; gap: 9px; }
 .color-label, .color-field, .small-action {
   min-height: 42px;
@@ -385,7 +390,7 @@ html:has(.photo-viewer[open]) { overflow: hidden; scrollbar-gutter: stable; }
   .hero { min-height: 490px; }
   .stream { perspective-origin: 50% 73%; }
   .stream-card { top: 73%; }
-  .project-grid { gap: 16px; }
+  .project-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
   .catalog-cards { columns: 2; }
   .image-wall { columns: 2; }
 }

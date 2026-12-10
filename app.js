@@ -1,7 +1,8 @@
 'use strict';
 
-const { site, projects, heroImages } = siteContent;
-const { categoryLabels } = site;
+const { site, heroImages } = siteContent;
+const projects = siteContent.projects.map(classifyProject);
+const categoryLabels = projectCategoryLabels(site);
 const toolArea = document.querySelector('#detail-runner');
 
 function element(tag, className, content) {
@@ -134,7 +135,7 @@ function projectUrl(project) {
 
 function mountHomepage() {
   const grid = document.querySelector('#category-grid');
-  const defaults = { works: './object.webp', apps: './swatches.webp', games: './tiles.webp' };
+  const defaults = { works: './object.webp', apps: './swatches.webp', games: './tiles.webp', resources: './glass.webp' };
   for (const [category, title] of Object.entries(categoryLabels)) {
     const entries = projects.filter((project) => project.category === category);
     const showcase = entries.find((project) => project.cover || project.gallery?.length);
@@ -152,23 +153,45 @@ function mountHomepage() {
 
 function mountCatalog(category) {
   const title = categoryLabels[category];
-  const entries = projects.filter((project) => project.category === category);
+  let entries = projects.filter((project) => project.category === category);
+  const empty = document.querySelector('#catalog-empty');
+  if (category === 'resources') {
+    const filters = document.querySelector('#resource-filters');
+    const requested = new URLSearchParams(location.search).get('type');
+    const active = Object.hasOwn(resourceTypes, requested) ? requested : 'all';
+    for (const [type, label] of Object.entries({ all: '全部', ...resourceTypes })) {
+      const link = element('a', '', label);
+      link.href = type === 'all' ? sectionUrl(category) : `${sectionUrl(category)}&type=${type}`;
+      if (type === active) link.setAttribute('aria-current', 'page');
+      filters.append(link);
+    }
+    filters.hidden = false;
+    if (active !== 'all') entries = entries.filter((project) => project.resourceType === active);
+    empty.textContent = active === 'videos' ? '暂无视频资源。' : '这个分类暂时没有外部资源。';
+  }
   document.title = `${title} · ${site.name}`;
   document.querySelector('#catalog-title').textContent = title;
   document.querySelector('#catalog-crumb').textContent = title;
   document.querySelector('#catalog-count').textContent = `${entries.length} 个项目`;
-  document.querySelector('#catalog-empty').hidden = entries.length > 0;
+  empty.hidden = entries.length > 0;
   const grid = document.querySelector('#catalog-grid');
   grid.replaceChildren(...entries.map((project) => {
+    const destination = category === 'resources' ? externalURL(project.url) : null;
     const card = makeCard({
       title: project.title,
-      href: projectUrl(project),
+      href: destination?.href || projectUrl(project),
       coverPath: project.cover || project.gallery?.[0]?.src,
       coverAlt: project.coverAlt,
-      label: project.example ? '示例' : '',
+      label: category === 'resources' ? resourceTypes[project.resourceType] : project.example ? '示例' : '',
       summary: project.description,
     });
-    card.querySelector('a').dataset.projectId = project.id;
+    const link = card.querySelector('a');
+    link.dataset.projectId = project.id;
+    if (destination) {
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      link.setAttribute('aria-label', `${project.title}（在新标签页打开）`);
+    }
     return card;
   }));
   document.querySelector('#catalog-view').hidden = false;
@@ -614,7 +637,22 @@ function mountPuzzle() {
   paint(null);
 }
 
-const viewers = { palette: mountPalette, puzzle: mountPuzzle, document: mountUploadedApp };
+function mountHostedProject(project) {
+  if (!/^\.\/local-tools\/[a-z0-9-]+\/index\.html(?:\?lang=zh_cn)?$/.test(project.entry)) {
+    toolArea.append(element('p', 'tool-message', '项目入口暂不可用。'));
+    return;
+  }
+  const body = element('div', 'uploaded-app hosted-app');
+  const frame = element('iframe');
+  frame.title = project.title;
+  frame.setAttribute('sandbox', 'allow-scripts allow-same-origin allow-downloads');
+  frame.referrerPolicy = 'no-referrer';
+  frame.src = project.entry;
+  body.append(frame);
+  toolArea.append(body);
+}
+
+const viewers = { palette: mountPalette, puzzle: mountPuzzle, document: mountUploadedApp, hosted: mountHostedProject };
 
 function mountDetail(project) {
   document.title = `${project.title} · ${site.name}`;
@@ -631,9 +669,10 @@ function mountDetail(project) {
     const notes = document.querySelector('#detail-notes');
     notes.hidden = !appendProjectText(notes.querySelector('.project-prose'), project.body);
   }
-  if (project.url) {
+  const destination = project.category === 'resources' ? externalURL(project.url) : null;
+  if (destination) {
     const launch = document.querySelector('#detail-launch');
-    launch.href = project.url;
+    launch.href = destination.href;
     launch.hidden = false;
   }
   if (/^https:\/\/github\.com\/[\w.-]+\/[\w.-]+\/?$/.test(project.repository)) {

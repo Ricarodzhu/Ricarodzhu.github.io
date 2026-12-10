@@ -14,7 +14,7 @@ const accountStatus = query('#connection-message');
 const publishStatus = query('#publish-status');
 const editorStatus = query('#editor-message');
 const commitLink = query('#commit-link');
-const categoryKeys = ['works', 'apps', 'games'];
+const categoryKeys = ['works', 'apps', 'games', 'resources'];
 const settingsKeys = ['name', 'heroTitle', 'heroDescription', 'projectsTitle', 'aboutTitle', 'aboutDescription'];
 const pendingAssets = new Map();
 let selectedCategory = 'all';
@@ -155,7 +155,8 @@ function setDirty() {
 
 function displaySettings(site) {
   for (const key of settingsKeys) settings.elements[key].value = site[key];
-  for (const key of categoryKeys) settings.elements[key].value = site.categoryLabels[key];
+  const labels = projectCategoryLabels(site);
+  for (const key of categoryKeys) settings.elements[key].value = labels[key];
 }
 
 function readSettings() {
@@ -206,10 +207,8 @@ function renderProjectList() {
     if (project.cover) addPreview(thumb, project.cover, '');
     const info = make('div');
     const category = categoryName(project.category);
-    info.append(
-      make('h3', '', project.title),
-      make('p', '', project.example ? `${category} · 示例` : category),
-    );
+    const subtype = project.category === 'resources' && resourceTypes[project.resourceType];
+    info.append(make('h3', '', project.title), make('p', '', [category, subtype, project.example && '示例'].filter(Boolean).join(' · ')));
     const buttons = make('div', 'row-actions');
     const edit = make('button', 'small-action', '编辑');
     const remove = make('button', 'text-action remove-project', '移出列表');
@@ -233,18 +232,21 @@ function renderProjectList() {
 
 function previousSource(project) {
   if (project.document) return 'document';
-  if (project.viewer === 'palette' || project.viewer === 'puzzle') return 'builtin';
-  return project.url ? 'url' : 'none';
+  if (project.viewer === 'palette' || project.viewer === 'puzzle' || project.viewer === 'hosted') return 'builtin';
+  return 'none';
 }
 
 function changeEditorFields() {
-  const isWork = editor.elements.category.value === 'works';
-  const source = editor.elements.source.value;
-  query('#source-fields').hidden = isWork;
-  query('#url-field').hidden = source !== 'url';
-  query('#document-field').hidden = source !== 'document';
-  editor.elements.url.required = !isWork && source === 'url';
-  editor.elements.url.disabled = isWork || source !== 'url';
+  const fields = editor.elements;
+  const isResource = fields.category.value === 'resources';
+  const isLocal = fields.category.value === 'apps' || fields.category.value === 'games';
+  query('#source-fields').hidden = !isResource && !isLocal;
+  query('#local-source-field').hidden = !isLocal;
+  query('#resource-type-field').hidden = query('#url-field').hidden = !isResource;
+  query('#document-field').hidden = !isLocal || fields.source.value !== 'document';
+  fields.url.required = isResource;
+  fields.url.disabled = !isResource;
+  fields.resourceType.disabled = !isResource;
 }
 
 function changeCoverPreview() {
@@ -337,6 +339,7 @@ function openEditor(project) {
   editor.elements.example.checked = !!activeProject.example;
   editor.elements.coverAlt.value = activeProject.coverAlt || '';
   editor.elements.url.value = activeProject.url || '';
+  editor.elements.resourceType.value = activeProject.resourceType || 'apps';
   const source = previousSource(activeProject);
   const sourceControl = editor.elements.source;
   sourceControl.querySelector('option[value="builtin"]').hidden = source !== 'builtin';
@@ -478,12 +481,11 @@ function projectFromEditor(previous) {
   }
   if (activeProject.repository) result.repository = activeProject.repository;
   const source = category === 'works' ? 'none' : fields.source.value;
-  if (source === 'url') {
-    const raw = fields.url.value.trim();
-    if (!raw.startsWith('https://')) throw new Error('请输入以 https:// 开头的项目网址。');
-    const url = new URL(raw);
-    if (url.username || url.password) throw new Error('项目网址不能包含登录信息。');
+  if (category === 'resources') {
+    const url = externalURL(fields.url.value.trim());
+    if (!url) throw new Error('请输入有效的 HTTPS 外部网址，网址中请勿包含登录信息。');
     result.url = url.href;
+    result.resourceType = fields.resourceType.value;
   } else if (source === 'document') {
     if (!activeProject.document) throw new Error('请选择要上传的 HTML 文件。');
     result.viewer = 'document';
@@ -491,6 +493,7 @@ function projectFromEditor(previous) {
     result.documentName = activeProject.documentName;
   } else if (source === 'builtin') {
     result.viewer = activeProject.viewer;
+    if (activeProject.entry) result.entry = activeProject.entry;
   }
   return result;
 }
@@ -577,6 +580,7 @@ query('#connect-form').addEventListener('submit', async (event) => {
     const base = await repo.open();
     connection = { repo, ...base };
     draft = structuredClone(base.data);
+    draft.projects = draft.projects.map(classifyProject);
     displaySettings(draft.site);
     renderProjectList();
     query('#account-label').textContent = `已连接 ${base.login} / ${repositoryName}`;

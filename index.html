@@ -7,9 +7,10 @@
     <meta name="description" content="造物场，收录我的作品、小应用与小游戏。">
     <title>造物场 · 个人创作空间</title>
     <link rel="icon" href="./sanrijian-logo-smooth.svg" type="image/svg+xml">
-    <link rel="stylesheet" href="./styles.css?v=open-source-projects">
-    <script src="./projects.js?v=open-source-projects" defer></script>
-    <script src="./app.js?v=open-source-projects" defer></script>
+    <link rel="stylesheet" href="./styles.css?v=local-projects">
+    <script src="./projects.js?v=local-projects" defer></script>
+    <script src="./catalog.js?v=local-projects" defer></script>
+    <script src="./app.js?v=local-projects" defer></script>
   </head>
   <body>
     <a class="skip-link" href="#main-content">跳到主要内容</a>
@@ -23,6 +24,7 @@
           <a href="?section=works" data-nav="works">作品集</a>
           <a href="?section=apps" data-nav="apps">小应用</a>
           <a href="?section=games" data-nav="games">小游戏</a>
+          <a href="?section=resources" data-nav="resources">外部资源</a>
         </nav>
         <a class="about-link" href="./#about">关于本站 <span class="arrow ne" aria-hidden="true"></span></a>
       </div>
@@ -62,6 +64,7 @@
           <h1 id="catalog-title"></h1>
           <p id="catalog-count"></p>
         </header>
+        <nav id="resource-filters" class="filters resource-filters" aria-label="外部资源分类" hidden></nav>
         <div class="catalog-cards" id="catalog-grid"></div>
         <p class="empty-state" id="catalog-empty" hidden>这个栏目暂时没有项目。</p>
       </section>
