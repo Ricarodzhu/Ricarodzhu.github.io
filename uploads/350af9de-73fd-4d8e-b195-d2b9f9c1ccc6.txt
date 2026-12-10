@@ -1,0 +1,1936 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>言简意赅 · 会议总结与废话检测台</title>
+  <script src="https://cdn.tailwindcss.com/3.4.17"></script>
+  <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.1/dist/chart.umd.min.js"></script>
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js"></script>
+  <style>
+    :root {
+      --font-sans: 'Inter', -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Hiragino Sans GB', 'Microsoft YaHei', sans-serif;
+    }
+    body {
+      font-family: var(--font-sans);
+      background-color: #f8fafc;
+      color: #0f172a;
+      -webkit-font-smoothing: antialiased;
+    }
+    .bs-mark {
+      position: relative;
+      display: inline;
+      padding: 1px 5px;
+      border-radius: 5px;
+      font-weight: 500;
+      cursor: help;
+      transition: all 0.15s ease;
+    }
+    .bs-mark:hover {
+      filter: brightness(0.95);
+    }
+    .bs-jargon {
+      background-color: #fee2e2;
+      color: #b91c1c;
+      border-bottom: 2px solid #ef4444;
+    }
+    .bs-filler {
+      background-color: #fef3c7;
+      color: #b45309;
+      border-bottom: 2px solid #f59e0b;
+    }
+    .bs-circular {
+      background-color: #f3e8ff;
+      color: #7e22ce;
+      border-bottom: 2px solid #a855f7;
+    }
+    .bs-deferral {
+      background-color: #e0f2fe;
+      color: #0369a1;
+      border-bottom: 2px solid #0ea5e9;
+    }
+    .bs-tooltip {
+      visibility: hidden;
+      opacity: 0;
+      position: absolute;
+      bottom: calc(100% + 6px);
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 40;
+      width: max-content;
+      max-width: 240px;
+      background: #0f172a;
+      color: #f8fafc;
+      font-size: 12px;
+      font-weight: 400;
+      line-height: 1.45;
+      padding: 6px 10px;
+      border-radius: 8px;
+      box-shadow: 0 10px 25px -5px rgba(15, 23, 42, 0.25);
+      pointer-events: none;
+      transition: opacity 0.15s ease;
+    }
+    .bs-mark:hover .bs-tooltip {
+      visibility: visible;
+      opacity: 1;
+    }
+    .waveform-canvas {
+      width: 100%;
+      height: 88px;
+      display: block;
+    }
+    .tab-btn.active {
+      background-color: #ffffff;
+      color: #4f46e5;
+      box-shadow: 0 1px 3px rgba(15, 23, 42, 0.08);
+    }
+    .pulse-ring {
+      animation: pulseRing 1.4s cubic-bezier(0.215, 0.61, 0.355, 1) infinite;
+    }
+    @keyframes pulseRing {
+      0% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0.55); }
+      70% { box-shadow: 0 0 0 12px rgba(239, 68, 68, 0); }
+      100% { box-shadow: 0 0 0 0 rgba(239, 68, 68, 0); }
+    }
+    .custom-scroll::-webkit-scrollbar {
+      width: 6px;
+      height: 6px;
+    }
+    .custom-scroll::-webkit-scrollbar-track {
+      background: transparent;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb {
+      background: #cbd5e1;
+      border-radius: 9999px;
+    }
+    .custom-scroll::-webkit-scrollbar-thumb:hover {
+      background: #94a3b8;
+    }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col">
+
+  <!-- Top Navigation -->
+  <header class="sticky top-0 z-30 bg-white/90 backdrop-blur border-b border-slate-200">
+    <div class="max-w-7xl mx-auto px-4 sm:px-6 h-16 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-br from-indigo-600 to-violet-600 flex items-center justify-center text-white shadow-sm shrink-0">
+          <i data-lucide="audio-waveform" class="w-5 h-5"></i>
+        </div>
+        <div class="min-w-0">
+          <h1 class="text-base sm:text-lg font-bold tracking-tight text-slate-900 truncate">言简意赅 · 会议总结与废话检测</h1>
+          <p class="text-xs text-slate-500 hidden sm:block truncate">音频生成 / 录音 / 上传 → 智能脱水总结 → 独立 HTML 报告导出</p>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-2 shrink-0">
+        <button id="btnOpenSettings" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-lg transition">
+          <i data-lucide="sliders-horizontal" class="w-4 h-4"></i>
+          <span class="hidden md:inline">词库与成本</span>
+        </button>
+        <button id="btnPreviewReport" type="button" class="inline-flex items-center gap-1.5 px-3 py-2 text-xs sm:text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-lg transition">
+          <i data-lucide="eye" class="w-4 h-4"></i>
+          <span class="hidden sm:inline">预览报告</span>
+        </button>
+        <button id="btnExportHtml" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg shadow-sm transition">
+          <i data-lucide="download" class="w-4 h-4"></i>
+          <span>导出 HTML</span>
+        </button>
+      </div>
+    </div>
+  </header>
+
+  <!-- Main Workspace -->
+  <main class="flex-1 max-w-7xl w-full mx-auto px-4 sm:px-6 py-6 space-y-6">
+
+    <!-- Step 1: Audio Input & Generation Workbench -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+        <div>
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-indigo-600 text-white text-xs font-bold">1</span>
+            <h2 class="text-base font-bold text-slate-900">音频输入与生成工作台</h2>
+          </div>
+          <p class="text-xs text-slate-500 mt-0.5 ml-8">支持一键生成会议音频、实时麦克风录音或上传本地音频，生成后自动触发废话检测与会议总结</p>
+        </div>
+
+        <!-- Mode Switcher -->
+        <div class="inline-flex p-1 bg-slate-100 rounded-xl self-start sm:self-auto" role="tablist">
+          <button type="button" data-input-tab="generate" class="tab-btn active px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium transition flex items-center gap-1.5">
+            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+            <span>生成会议音频</span>
+          </button>
+          <button type="button" data-input-tab="record" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+            <i data-lucide="mic" class="w-3.5 h-3.5"></i>
+            <span>实时录音</span>
+          </button>
+          <button type="button" data-input-tab="upload" class="tab-btn px-3 py-1.5 rounded-lg text-xs sm:text-sm font-medium text-slate-600 hover:text-slate-900 transition flex items-center gap-1.5">
+            <i data-lucide="upload" class="w-3.5 h-3.5"></i>
+            <span>上传音频</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="p-4 sm:p-5 grid grid-cols-1 lg:grid-cols-12 gap-5">
+        <!-- Left: Mode Controls -->
+        <div class="lg:col-span-7 space-y-4">
+
+          <!-- Panel A: Generate Meeting Audio -->
+          <div id="panelGenerate" class="space-y-4">
+            <div class="grid grid-cols-1 sm:grid-cols-3 gap-2.5">
+              <button type="button" data-preset="jargon" class="preset-card text-left p-3 rounded-xl border-2 border-indigo-500 bg-indigo-50/60 hover:bg-indigo-50 transition">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-indigo-700">重度黑话会</span>
+                  <span class="text-[11px] px-1.5 py-0.5 rounded bg-rose-100 text-rose-700 font-semibold">高含水</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1 line-clamp-2">Q4增长战略对齐会：充满赋能、抓手、闭环、颗粒度等典型职场黑话</p>
+              </button>
+              <button type="button" data-preset="circular" class="preset-card text-left p-3 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 transition">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-800">预算评审拉通会</span>
+                  <span class="text-[11px] px-1.5 py-0.5 rounded bg-purple-100 text-purple-700 font-semibold">车轱辘话</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1 line-clamp-2">反复兜圈子、既要又要、回头再议的典型低效评审会议</p>
+              </button>
+              <button type="button" data-preset="efficient" class="preset-card text-left p-3 rounded-xl border border-slate-200 bg-white hover:border-indigo-300 transition">
+                <div class="flex items-center justify-between">
+                  <span class="text-xs font-bold text-slate-800">上线紧急复盘会</span>
+                  <span class="text-[11px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold">高干货</span>
+                </div>
+                <p class="text-xs text-slate-600 mt-1 line-clamp-2">直奔问题、数据清晰、明确责任人与截止时间的高效复盘</p>
+              </button>
+            </div>
+
+            <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+              <div>
+                <label for="meetingTitleInput" class="block text-xs font-semibold text-slate-700 mb-1">会议名称</label>
+                <input id="meetingTitleInput" type="text" value="Q4 增长战略与产品对齐周会" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+              </div>
+              <div class="grid grid-cols-2 gap-2">
+                <div>
+                  <label for="attendeesInput" class="block text-xs font-semibold text-slate-700 mb-1">参会人数</label>
+                  <input id="attendeesInput" type="number" min="1" max="200" value="8" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+                <div>
+                  <label for="durationInput" class="block text-xs font-semibold text-slate-700 mb-1">会议时长(分)</label>
+                  <input id="durationInput" type="number" min="1" max="480" value="45" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+                </div>
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="scriptTextarea" class="text-xs font-semibold text-slate-700">会议语音脚本（可直接编辑，格式：发言人：内容）</label>
+                <span id="scriptCharCount" class="text-xs text-slate-400">0 字</span>
+              </div>
+              <textarea id="scriptTextarea" rows="5" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed custom-scroll"></textarea>
+            </div>
+
+            <div class="flex flex-wrap items-center gap-2.5">
+              <button id="btnGenerateAudio" type="button" class="inline-flex items-center gap-2 px-4 py-2.5 text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-xl shadow-sm transition">
+                <i data-lucide="wand-2" class="w-4 h-4"></i>
+                <span>生成音频并立即检测</span>
+              </button>
+              <button id="btnSpeakPreview" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-medium text-slate-700 bg-slate-100 hover:bg-slate-200 rounded-xl transition">
+                <i data-lucide="volume-2" class="w-4 h-4"></i>
+                <span id="speakBtnLabel">语音朗读试听</span>
+              </button>
+              <button id="btnDownloadWav" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-2.5 text-sm font-medium text-indigo-700 bg-indigo-50 hover:bg-indigo-100 rounded-xl transition">
+                <i data-lucide="file-audio" class="w-4 h-4"></i>
+                <span>下载 WAV 音频</span>
+              </button>
+            </div>
+          </div>
+
+          <!-- Panel B: Live Recording -->
+          <div id="panelRecord" class="hidden space-y-4">
+            <div class="p-4 rounded-xl bg-slate-50 border border-slate-200 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+              <div class="flex items-center gap-3">
+                <button id="btnToggleRecord" type="button" class="w-12 h-12 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow-md transition shrink-0">
+                  <i id="recordIcon" data-lucide="mic" class="w-5 h-5"></i>
+                </button>
+                <div>
+                  <div class="flex items-center gap-2">
+                    <span id="recordStatusText" class="text-sm font-bold text-slate-900">点击麦克风开始录制会议音频</span>
+                    <span id="recordTimer" class="text-xs font-mono px-2 py-0.5 rounded bg-slate-200 text-slate-700">00:00</span>
+                  </div>
+                  <p id="speechSupportHint" class="text-xs text-slate-500 mt-0.5">支持浏览器实时语音转写（中文）与音频录制，停止后自动生成检测报告</p>
+                </div>
+              </div>
+              <div class="flex items-center gap-2">
+                <input id="liveSpeakerInput" type="text" value="我" placeholder="当前发言人" class="w-24 px-2.5 py-1.5 text-xs border border-slate-200 rounded-lg bg-white" />
+              </div>
+            </div>
+
+            <div>
+              <div class="flex items-center justify-between mb-1">
+                <label for="liveTranscriptArea" class="text-xs font-semibold text-slate-700">实时转写文本（可手动补充或修正）</label>
+                <button id="btnAnalyzeLiveText" type="button" class="text-xs font-semibold text-indigo-600 hover:text-indigo-800">立即重新检测</button>
+              </div>
+              <textarea id="liveTranscriptArea" rows="5" placeholder="开始录音后将实时显示转写内容，你也可以直接粘贴会议速记文本点击检测..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 leading-relaxed custom-scroll"></textarea>
+            </div>
+          </div>
+
+          <!-- Panel C: Upload Audio -->
+          <div id="panelUpload" class="hidden space-y-4">
+            <label for="audioFileInput" id="dropZone" class="flex flex-col items-center justify-center p-6 border-2 border-dashed border-slate-300 hover:border-indigo-400 bg-slate-50/70 hover:bg-indigo-50/30 rounded-2xl cursor-pointer transition text-center">
+              <div class="w-11 h-11 rounded-full bg-indigo-100 text-indigo-600 flex items-center justify-center mb-2.5">
+                <i data-lucide="cloud-upload" class="w-5 h-5"></i>
+              </div>
+              <p class="text-sm font-semibold text-slate-800">点击或拖拽会议音频文件到此处</p>
+              <p class="text-xs text-slate-500 mt-1">支持 WAV / MP3 / M4A / WebM / OGG，本地解析声学波形与停顿率</p>
+              <input id="audioFileInput" type="file" accept="audio/*" class="hidden" />
+            </label>
+
+            <div id="uploadFileInfo" class="hidden p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between gap-3">
+              <div class="flex items-center gap-2.5 min-w-0">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600 shrink-0"></i>
+                <div class="min-w-0">
+                  <p id="uploadedFileName" class="text-xs font-bold text-emerald-900 truncate"></p>
+                  <p id="uploadedFileMeta" class="text-[11px] text-emerald-700"></p>
+                </div>
+              </div>
+              <button id="btnRunUploadAnalysis" type="button" class="px-3 py-1.5 text-xs font-semibold bg-emerald-600 hover:bg-emerald-700 text-white rounded-lg shrink-0 transition">开始检测</button>
+            </div>
+
+            <div>
+              <label for="uploadTranscriptInput" class="block text-xs font-semibold text-slate-700 mb-1">配套转写文本（可选：纯浏览器无法离线转写大音频，可粘贴转写稿联合分析，留空则结合声学特征与示例文本演示）</label>
+              <textarea id="uploadTranscriptInput" rows="3" placeholder="可选：粘贴该音频的转写文字，或留空直接检测声学停顿与语速特征..." class="w-full px-3 py-2 text-sm border border-slate-200 rounded-xl focus:outline-none focus:ring-2 focus:ring-indigo-500 custom-scroll"></textarea>
+            </div>
+          </div>
+
+        </div>
+
+        <!-- Right: Audio Waveform Player & Acoustic Telemetry -->
+        <div class="lg:col-span-5 flex flex-col justify-between bg-slate-900 text-white rounded-2xl p-4 sm:p-5 relative overflow-hidden">
+          <div class="flex items-center justify-between gap-2 mb-3">
+            <div class="flex items-center gap-2 min-w-0">
+              <span id="audioSourceBadge" class="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-semibold bg-indigo-500/20 text-indigo-300 border border-indigo-400/30">
+                <span class="w-1.5 h-1.5 rounded-full bg-indigo-400"></span>
+                已生成音频
+              </span>
+              <span id="audioTitleBadge" class="text-xs text-slate-300 truncate">Q4 增长战略与产品对齐周会.wav</span>
+            </div>
+            <span id="audioDurationBadge" class="text-xs font-mono text-slate-400 shrink-0">00:18</span>
+          </div>
+
+          <!-- Canvas Waveform -->
+          <div class="bg-slate-950/60 rounded-xl p-2.5 border border-slate-800">
+            <canvas id="waveformCanvas" class="waveform-canvas"></canvas>
+          </div>
+
+          <!-- Native Audio Player -->
+          <div class="mt-3">
+            <audio id="audioPlayer" controls class="w-full h-9 rounded-lg"></audio>
+          </div>
+
+          <!-- Acoustic Metrics -->
+          <div class="grid grid-cols-3 gap-2.5 mt-4 pt-3.5 border-t border-slate-800">
+            <div class="bg-slate-800/70 rounded-xl p-2.5">
+              <p class="text-[11px] text-slate-400">静音/停顿占比</p>
+              <p id="acousticSilence" class="text-base font-bold text-amber-400 mt-0.5">14.2%</p>
+            </div>
+            <div class="bg-slate-800/70 rounded-xl p-2.5">
+              <p class="text-[11px] text-slate-400">语速估算</p>
+              <p id="acousticPace" class="text-base font-bold text-sky-400 mt-0.5">218 字/分</p>
+            </div>
+            <div class="bg-slate-800/70 rounded-xl p-2.5">
+              <p class="text-[11px] text-slate-400">声学有效率</p>
+              <p id="acousticClarity" class="text-base font-bold text-emerald-400 mt-0.5">85.8%</p>
+            </div>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 2: KPI Overview Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3 sm:gap-4">
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">废话指数（含水量）</span>
+          <span id="kpiGradeBadge" class="text-[11px] font-bold px-2 py-0.5 rounded-full bg-rose-100 text-rose-700">重度注水</span>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiBsRatio" class="text-2xl sm:text-3xl font-extrabold text-rose-600">0%</span>
+          <span id="kpiBsCount" class="text-xs text-slate-500">命中 0 处</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-100 rounded-full mt-3 overflow-hidden">
+          <div id="kpiBsBar" class="h-full bg-rose-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">干货信息浓度</span>
+          <i data-lucide="sparkles" class="w-4 h-4 text-emerald-500"></i>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiSignalRatio" class="text-2xl sm:text-3xl font-extrabold text-emerald-600">0%</span>
+          <span id="kpiActionCount" class="text-xs text-slate-500">0 项待办</span>
+        </div>
+        <div class="w-full h-1.5 bg-slate-100 rounded-full mt-3 overflow-hidden">
+          <div id="kpiSignalBar" class="h-full bg-emerald-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+        </div>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">预估浪费时间</span>
+          <i data-lucide="clock" class="w-4 h-4 text-amber-500"></i>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiWastedTime" class="text-2xl sm:text-3xl font-extrabold text-slate-900">0 分</span>
+          <span id="kpiTotalDuration" class="text-xs text-slate-500">/ 共 45 分</span>
+        </div>
+        <p id="kpiTimeTip" class="text-[11px] text-slate-500 mt-2.5 truncate">脱水后可压缩至 0 分钟</p>
+      </div>
+
+      <div class="bg-white rounded-2xl border border-slate-200 p-4 shadow-sm">
+        <div class="flex items-center justify-between">
+          <span class="text-xs font-semibold text-slate-500">废话人力成本估算</span>
+          <i data-lucide="coins" class="w-4 h-4 text-indigo-500"></i>
+        </div>
+        <div class="mt-2 flex items-baseline gap-2">
+          <span id="kpiWastedCost" class="text-2xl sm:text-3xl font-extrabold text-indigo-600">¥0</span>
+          <span id="kpiAttendeesMeta" class="text-xs text-slate-500">8人 · ¥150/时</span>
+        </div>
+        <p class="text-[11px] text-slate-500 mt-2.5 truncate">可在右上角调整平均时薪</p>
+      </div>
+    </section>
+
+    <!-- Step 3: Meeting Summary & Dehydrated Output -->
+    <section class="grid grid-cols-1 lg:grid-cols-12 gap-5">
+      <!-- Structured Meeting Summary -->
+      <div class="lg:col-span-7 bg-white rounded-2xl border border-slate-200 shadow-sm p-5 flex flex-col">
+        <div class="flex items-center justify-between gap-2 pb-3 border-b border-slate-100">
+          <div class="flex items-center gap-2">
+            <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-emerald-600 text-white text-xs font-bold">2</span>
+            <h2 class="text-base font-bold text-slate-900">智能会议总结（脱水版）</h2>
+          </div>
+          <button id="btnCopySummary" type="button" class="inline-flex items-center gap-1 px-2.5 py-1 text-xs font-medium text-slate-600 hover:text-indigo-600 bg-slate-100 hover:bg-indigo-50 rounded-lg transition">
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>复制纪要</span>
+          </button>
+        </div>
+
+        <div class="mt-4 space-y-4 flex-1">
+          <!-- Executive Overview -->
+          <div class="p-3.5 rounded-xl bg-indigo-50/70 border border-indigo-100">
+            <h3 class="text-xs font-bold text-indigo-800 uppercase tracking-wider flex items-center gap-1.5">
+              <i data-lucide="zap" class="w-3.5 h-3.5"></i> 一句话核心摘要
+            </h3>
+            <p id="summaryOneLiner" class="text-sm text-slate-800 mt-1.5 leading-relaxed"></p>
+          </div>
+
+          <!-- Key Decisions -->
+          <div>
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <i data-lucide="check-square" class="w-3.5 h-3.5 text-emerald-600"></i> 关键结论与共识
+            </h3>
+            <ul id="summaryDecisions" class="space-y-2 text-sm text-slate-700"></ul>
+          </div>
+
+          <!-- Action Items -->
+          <div>
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <i data-lucide="list-todo" class="w-3.5 h-3.5 text-indigo-600"></i> 待办事项（Action Items）
+            </h3>
+            <div id="summaryActions" class="space-y-2"></div>
+          </div>
+
+          <!-- Open Risks / Deferred Items -->
+          <div>
+            <h3 class="text-xs font-bold text-slate-500 uppercase tracking-wider mb-2 flex items-center gap-1.5">
+              <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-amber-500"></i> 悬而未决 / 推诿风险点
+            </h3>
+            <ul id="summaryRisks" class="space-y-1.5 text-sm text-slate-600"></ul>
+          </div>
+        </div>
+      </div>
+
+      <!-- Charts & Speaker Leaderboard -->
+      <div class="lg:col-span-5 space-y-5">
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-1.5">
+            <i data-lucide="pie-chart" class="w-4 h-4 text-indigo-600"></i> 废话类型分布
+          </h3>
+          <div class="relative h-56">
+            <canvas id="categoryChart"></canvas>
+          </div>
+        </div>
+
+        <div class="bg-white rounded-2xl border border-slate-200 shadow-sm p-5">
+          <h3 class="text-sm font-bold text-slate-900 mb-3 flex items-center gap-1.5">
+            <i data-lucide="trophy" class="w-4 h-4 text-amber-500"></i> 发言人含水量排行
+          </h3>
+          <div id="speakerLeaderboard" class="space-y-3"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- Step 4: Detailed Transcript with BS Highlighting & Dehydration Mode -->
+    <section class="bg-white rounded-2xl border border-slate-200 shadow-sm overflow-hidden">
+      <div class="p-4 sm:p-5 border-b border-slate-100 flex flex-col md:flex-row md:items-center justify-between gap-3">
+        <div class="flex items-center gap-2">
+          <span class="inline-flex items-center justify-center w-6 h-6 rounded-full bg-rose-600 text-white text-xs font-bold">3</span>
+          <h2 class="text-base font-bold text-slate-900">逐句废话检测明细</h2>
+          <span id="transcriptSegmentCount" class="text-xs px-2 py-0.5 rounded-full bg-slate-100 text-slate-600 font-medium">0 条发言</span>
+        </div>
+
+        <div class="flex flex-wrap items-center gap-2">
+          <!-- Category Filter Pills -->
+          <div class="flex flex-wrap items-center gap-1.5 text-xs">
+            <button type="button" data-filter="all" class="filter-pill px-2.5 py-1 rounded-full font-medium bg-slate-900 text-white transition">全部</button>
+            <button type="button" data-filter="jargon" class="filter-pill px-2.5 py-1 rounded-full font-medium bg-rose-50 text-rose-700 hover:bg-rose-100 transition">黑话空话</button>
+            <button type="button" data-filter="filler" class="filter-pill px-2.5 py-1 rounded-full font-medium bg-amber-50 text-amber-700 hover:bg-amber-100 transition">口癖水词</button>
+            <button type="button" data-filter="circular" class="filter-pill px-2.5 py-1 rounded-full font-medium bg-purple-50 text-purple-700 hover:bg-purple-100 transition">正确废话</button>
+            <button type="button" data-filter="deferral" class="filter-pill px-2.5 py-1 rounded-full font-medium bg-sky-50 text-sky-700 hover:bg-sky-100 transition">推诿拖延</button>
+          </div>
+
+          <label class="inline-flex items-center gap-1.5 ml-1 pl-2 border-l border-slate-200 cursor-pointer select-none">
+            <input id="toggleDehydrate" type="checkbox" class="rounded text-indigo-600 focus:ring-indigo-500" />
+            <span class="text-xs font-semibold text-indigo-700">一键脱水（隐藏废话）</span>
+          </label>
+        </div>
+      </div>
+
+      <!-- Legend Bar -->
+      <div class="px-4 sm:px-5 py-2.5 bg-slate-50 border-b border-slate-100 flex flex-wrap items-center justify-between gap-2 text-xs text-slate-500">
+        <div class="flex flex-wrap items-center gap-3">
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-rose-500"></span>黑话空话</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-amber-500"></span>口癖水词</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-purple-500"></span>车轱辘/正确废话</span>
+          <span class="inline-flex items-center gap-1.5"><span class="w-2.5 h-2.5 rounded-sm bg-sky-500"></span>推诿拖延</span>
+        </div>
+        <span>悬停高亮词可查看改进建议</span>
+      </div>
+
+      <!-- Transcript List -->
+      <div id="transcriptList" class="divide-y divide-slate-100 max-h-[540px] overflow-y-auto custom-scroll"></div>
+    </section>
+
+  </main>
+
+  <!-- Settings Modal (Custom Dictionary & Hourly Rate) -->
+  <div id="settingsModal" class="hidden fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-lg w-full overflow-hidden">
+      <div class="px-5 py-4 border-b border-slate-100 flex items-center justify-between">
+        <h3 class="text-base font-bold text-slate-900">检测词库与会议成本设置</h3>
+        <button id="btnCloseSettings" type="button" class="p-1 text-slate-400 hover:text-slate-700 rounded-lg">
+          <i data-lucide="x" class="w-5 h-5"></i>
+        </button>
+      </div>
+      <div class="p-5 space-y-4">
+        <div>
+          <label for="hourlyRateInput" class="block text-xs font-semibold text-slate-700 mb-1">参会者平均时薪（元/小时）</label>
+          <input id="hourlyRateInput" type="number" min="20" max="5000" value="150" class="w-full px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+        </div>
+        <div>
+          <label for="customWordInput" class="block text-xs font-semibold text-slate-700 mb-1">添加自定义废话/黑话词条</label>
+          <div class="flex gap-2">
+            <input id="customWordInput" type="text" placeholder="例如：全链路闭环、抓手..." class="flex-1 px-3 py-2 text-sm border border-slate-200 rounded-lg focus:outline-none focus:ring-2 focus:ring-indigo-500" />
+            <select id="customWordCategory" class="px-2.5 py-2 text-xs border border-slate-200 rounded-lg bg-white">
+              <option value="jargon">黑话空话</option>
+              <option value="filler">口癖水词</option>
+              <option value="circular">正确废话</option>
+              <option value="deferral">推诿拖延</option>
+            </select>
+            <button id="btnAddCustomWord" type="button" class="px-3.5 py-2 text-xs font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition">添加</button>
+          </div>
+        </div>
+        <div>
+          <p class="text-xs font-semibold text-slate-700 mb-2">已添加的自定义词条</p>
+          <div id="customWordsList" class="flex flex-wrap gap-1.5 min-h-[36px] p-2.5 rounded-xl bg-slate-50 border border-slate-200"></div>
+        </div>
+      </div>
+      <div class="px-5 py-3.5 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+        <button id="btnSaveSettings" type="button" class="px-4 py-2 text-sm font-semibold bg-indigo-600 hover:bg-indigo-700 text-white rounded-lg transition">保存并重新检测</button>
+      </div>
+    </div>
+  </div>
+
+  <!-- HTML Report Preview Modal -->
+  <div id="previewModal" class="hidden fixed inset-0 z-50 bg-slate-900/60 backdrop-blur-xs flex items-center justify-center p-3 sm:p-6">
+    <div class="bg-white rounded-2xl shadow-2xl max-w-5xl w-full h-[88vh] flex flex-col overflow-hidden">
+      <div class="px-5 py-3.5 border-b border-slate-200 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-2 min-w-0">
+          <i data-lucide="file-code-2" class="w-5 h-5 text-indigo-600 shrink-0"></i>
+          <h3 class="text-sm sm:text-base font-bold text-slate-900 truncate">导出 HTML 报告预览（完全离线独立文件）</h3>
+        </div>
+        <div class="flex items-center gap-2 shrink-0">
+          <button id="btnModalDownloadHtml" type="button" class="inline-flex items-center gap-1.5 px-3.5 py-1.5 text-xs sm:text-sm font-semibold text-white bg-indigo-600 hover:bg-indigo-700 rounded-lg transition">
+            <i data-lucide="download" class="w-4 h-4"></i>
+            <span>立即下载 .html</span>
+          </button>
+          <button id="btnClosePreview" type="button" class="p-1.5 text-slate-400 hover:text-slate-700 rounded-lg">
+            <i data-lucide="x" class="w-5 h-5"></i>
+          </button>
+        </div>
+      </div>
+      <iframe id="previewFrame" title="HTML报告预览" class="flex-1 w-full bg-slate-100 border-0"></iframe>
+    </div>
+  </div>
+
+  <!-- Toast Container -->
+  <div id="toastContainer" class="fixed bottom-5 right-5 z-50 flex flex-col gap-2 pointer-events-none"></div>
+
+  <script>
+    // =========================================================
+    // 1. Dictionary & Presets
+    // =========================================================
+    const BASE_DICTIONARY = {
+      jargon: {
+        label: '黑话空话',
+        color: '#ef4444',
+        bg: '#fee2e2',
+        tip: '建议替换为具体动作或可量化指标',
+        words: [
+          '赋能', '抓手', '闭环', '颗粒度', '对齐', '拉通', '底层逻辑', '顶层设计',
+          '组合拳', '生态化反', '价值转化', '降本增效', '沉淀', '方法论', '破圈',
+          '痛点', '痒点', '心智', '全链路', '链路', '协同', '矩阵', '赛道', '打法',
+          '小步快跑', '快速迭代', '势能', '兜底', '倾斜', '感知', '护城河', '飞轮效应',
+          '高举高打', '生态位', '垂类', '盘活', '反哺', '私域流量', '精细化运营'
+        ]
+      },
+      filler: {
+        label: '口癖水词',
+        color: '#f59e0b',
+        bg: '#fef3c7',
+        tip: '口语填充词，可直接删除以提升表达效率',
+        words: [
+          '就是说', '然后呢', '怎么说呢', '其实吧', '基本上', '大概其', '原则上',
+          '一般来说', '某种程度上', '换句话说', '也就是说', '老实说', '讲真',
+          '这个东西', '反正就是', '那个什么', '对吧', '你懂我意思吧', '嗯嗯', '呃'
+        ]
+      },
+      circular: {
+        label: '正确废话',
+        color: '#a855f7',
+        bg: '#f3e8ff',
+        tip: '缺乏信息增量的套话，建议直接给出结论或数据',
+        words: [
+          '辩证地看', '具体情况具体分析', '我们要高度重视', '进一步加强', '从长远来看',
+          '总体来说是好的', '有待进一步观察', '大家都很辛苦', '存在一定的挑战',
+          '既要又要', '不仅要而且要', '结合实际情况', '持续优化', '不断提升',
+          '做好相关工作', '取得了一定成绩', '方向是对的', '很有价值', '非常有意义'
+        ]
+      },
+      deferral: {
+        label: '推诿拖延',
+        color: '#0ea5e9',
+        bg: '#e0f2fe',
+        tip: '未明确责任人或时间节点，建议当场锁定 Owner 与 DDL',
+        words: [
+          '回头拉个会', '线下对齐', '线下沟通', '再研究研究', '后续再看', '先放一放',
+          '看领导意思', '等通知', '有空再聊', '下次再议', '再议', '回头再说',
+          '找时间碰一下', '晚点同步'
+        ]
+      }
+    };
+
+    const PRESETS = {
+      jargon: {
+        title: 'Q4 增长战略与产品对齐周会',
+        attendees: 8,
+        duration: 45,
+        script: `张总：大家先对齐一下颗粒度，就是说我们Q4的底层逻辑还是要找准核心抓手，打出一套组合拳，实现全链路闭环。
+李经理：对吧，张总说的非常有意义。其实吧，从长远来看我们产品现在存在一定的挑战，需要进一步加强精细化运营，占领用户心智。
+王开发：打断一下，目前支付接口的超时率上升到了3.8%，如果不修，双十一大促当天会直接丢单。我建议本周四前完成Redis缓存重构，需要测试组配合压测。
+张总：这个问题要辩证地看，原则上我们要高度重视，既要又要，不能只看技术痛点，也要看业务势能和价值转化。具体怎么排期，你们回头拉个会线下对齐一下。
+陈运营：也就是说，我们11月5号前必须上线新人满99减20的活动页，否则拉新KPI完不成。我负责明天下午5点前输出最终文案，请设计组周五前给到视觉稿。
+赵设计：收到，周五下班前我把视觉稿发到群里。
+李经理：好的，大家都很辛苦，总体来说是好的，剩下的细节我们再研究研究，找时间碰一下，先这样吧。`
+      },
+      circular: {
+        title: '2027 年度部门预算评审拉通会',
+        attendees: 10,
+        duration: 60,
+        script: `刘总监：今天叫大家来就是说结合实际情况，对明年的预算做一个顶层设计。原则上我们要降本增效，做好相关工作。
+周财务：我先报一组硬数据：今年服务器成本超支了42万元，主要集中在闲置GPU实例。如果本周清理掉未使用的12台机器，每月可直接节省3.5万元。
+刘总监：嗯嗯，很有价值。不过呢，从长远来看，这个问题要辩证地看，资源倾斜还是要看各条赛道的产出，具体情况具体分析。
+孙产品：那个什么，其实吧我们团队今年取得了一定成绩，大家都很辛苦，明年希望在AI工具上持续优化、不断提升，所以预算想多申请30万。
+周财务：多申请30万需要明确的ROI测算表。请孙产品在下周二上午10点前提交分季度的投入产出明细，不然财务部无法审批通过。
+孙产品：行，怎么说呢，我尽量吧，具体口径我回头再说，看领导意思，晚点同步给你。
+刘总监：行，方向是对的，有待进一步观察，今天先到这，具体额度下次再议。`
+      },
+      efficient: {
+        title: '2.4版本线上故障紧急复盘会',
+        attendees: 5,
+        duration: 20,
+        script: `林架构师：直接进入复盘。昨晚21:15至21:32订单服务中断17分钟，影响订单1,240笔，根因是数据库连接池上限配置错误（被误改为20）。
+吴运维：我已于21:35回滚配置并将连接池恢复至200，目前P99延迟稳定在45ms。我负责今天18:00前在CI流水线加入配置阈值自动校验规则，防止再次误提交。
+郑测试：我会在明天14:00前补充高并发压测用例，覆盖5000 QPS场景，并把报告发到技术群。
+许产品：客服端已完成全部受影响用户的10元无门槛补偿券发放，客诉率目前为0.2%。
+林架构师：结论明确：吴运维今天18:00完成CI校验，郑测试明天14:00输出压测报告。散会。`
+      }
+    };
+
+    // =========================================================
+    // 2. App State
+    // =========================================================
+    const state = {
+      activeTab: 'generate',
+      meetingTitle: PRESETS.jargon.title,
+      attendees: PRESETS.jargon.attendees,
+      durationMin: PRESETS.jargon.duration,
+      hourlyRate: 150,
+      customWords: [],
+      scriptText: PRESETS.jargon.script,
+      filterCategory: 'all',
+      dehydrateMode: false,
+      audioBlobUrl: null,
+      audioFileName: 'Q4_增长战略与产品对齐周会.wav',
+      audioSourceLabel: '已生成音频',
+      audioDurationSec: 18,
+      waveformSamples: [],
+      acoustic: { silencePct: 14.2, pace: 218, clarityPct: 85.8 },
+      analysis: null,
+      isRecording: false,
+      recordStartTime: null,
+      recordTimerId: null,
+      mediaRecorder: null,
+      recordedChunks: [],
+      recognition: null,
+      isSpeaking: false,
+      categoryChart: null
+    };
+
+    // Load saved settings safely
+    try {
+      const saved = JSON.parse(localStorage.getItem('meeting_bs_settings_v1') || '{}');
+      if (saved.hourlyRate && Number(saved.hourlyRate) >= 20) state.hourlyRate = Number(saved.hourlyRate);
+      if (Array.isArray(saved.customWords)) state.customWords = saved.customWords;
+    } catch (_) {}
+
+    // =========================================================
+    // 3. Utilities & Toast
+    // =========================================================
+    function showToast(msg, type = 'info') {
+      const container = document.getElementById('toastContainer');
+      const colors = {
+        info: 'bg-slate-900 text-white',
+        success: 'bg-emerald-600 text-white',
+        warning: 'bg-amber-600 text-white',
+        error: 'bg-rose-600 text-white'
+      };
+      const el = document.createElement('div');
+      el.className = `pointer-events-auto px-4 py-2.5 rounded-xl text-xs sm:text-sm font-medium shadow-lg transition-all duration-300 translate-y-2 opacity-0 ${colors[type] || colors.info}`;
+      el.textContent = msg;
+      container.appendChild(el);
+      requestAnimationFrame(() => {
+        el.classList.remove('translate-y-2', 'opacity-0');
+      });
+      setTimeout(() => {
+        el.classList.add('opacity-0', 'translate-y-2');
+        setTimeout(() => el.remove(), 300);
+      }, 2800);
+    }
+
+    function escapeHtml(str) {
+      return String(str)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;');
+    }
+
+    function formatClock(sec) {
+      const s = Math.max(0, Math.round(sec || 0));
+      const m = Math.floor(s / 60);
+      const r = s % 60;
+      return `${String(m).padStart(2, '0')}:${String(r).padStart(2, '0')}`;
+    }
+
+    function getFullDictionary() {
+      const dict = {};
+      for (const key of Object.keys(BASE_DICTIONARY)) {
+        dict[key] = {
+          ...BASE_DICTIONARY[key],
+          words: [...BASE_DICTIONARY[key].words]
+        };
+      }
+      for (const cw of state.customWords) {
+        if (dict[cw.category] && !dict[cw.category].words.includes(cw.word)) {
+          dict[cw.category].words.unshift(cw.word);
+        }
+      }
+      return dict;
+    }
+
+    // =========================================================
+    // 4. Audio Synthesis (Real Downloadable WAV Generator)
+    // =========================================================
+    function synthesizeMeetingWav(text) {
+      const sampleRate = 16000;
+      const lines = text.split(/\n+/).map(l => l.trim()).filter(Boolean);
+      const totalChars = text.replace(/\s+/g, '').length || 100;
+      // Scale audio preview duration cleanly between 6s and 24s
+      const durationSec = Math.min(24, Math.max(6, Math.round(totalChars / 18)));
+      const numSamples = sampleRate * durationSec;
+      const pcm = new Float32Array(numSamples);
+
+      // Assign distinct fundamental pitch per speaker for realistic multi-speaker cadence
+      const speakerPitch = {};
+      const basePitches = [145, 195, 128, 220, 165, 240];
+      let pIdx = 0;
+
+      const segmentSamples = Math.floor(numSamples / Math.max(1, lines.length));
+      let silenceSamples = 0;
+
+      lines.forEach((line, idx) => {
+        const speaker = (line.split(/[：:]/)[0] || `发言人${idx + 1}`).trim();
+        if (!speakerPitch[speaker]) {
+          speakerPitch[speaker] = basePitches[pIdx % basePitches.length];
+          pIdx++;
+        }
+        const f0 = speakerPitch[speaker];
+        const start = idx * segmentSamples;
+        const end = Math.min(numSamples, start + segmentSamples);
+        const contentLen = Math.max(1, line.length);
+
+        for (let i = start; i < end; i++) {
+          const localT = (i - start) / sampleRate;
+          const progress = (i - start) / Math.max(1, end - start);
+          // Natural pauses between syllables and at end of sentence
+          if (progress > 0.88) {
+            pcm[i] = 0;
+            silenceSamples++;
+            continue;
+          }
+          const syllableRate = 4.2 + (contentLen % 3) * 0.6;
+          const env = Math.max(0, Math.sin(Math.PI * ((localT * syllableRate) % 1)));
+          if (env < 0.12) {
+            pcm[i] = 0;
+            silenceSamples++;
+            continue;
+          }
+          const pitchMod = f0 * (1 + 0.08 * Math.sin(2 * Math.PI * 2.1 * localT));
+          const tone =
+            0.55 * Math.sin(2 * Math.PI * pitchMod * localT) +
+            0.25 * Math.sin(2 * Math.PI * pitchMod * 2.02 * localT) +
+            0.12 * Math.sin(2 * Math.PI * pitchMod * 3.01 * localT);
+          pcm[i] = tone * env * 0.28;
+        }
+      });
+
+      const wavBlob = encodePcmToWav(pcm, sampleRate);
+      const silencePct = Number(((silenceSamples / numSamples) * 100).toFixed(1));
+      const pace = Math.round(totalChars / Math.max(0.5, state.durationMin / 8));
+      const waveform = downsampleForCanvas(pcm, 120);
+
+      return {
+        blob: wavBlob,
+        durationSec,
+        waveform,
+        acoustic: {
+          silencePct,
+          pace: Math.min(310, Math.max(135, pace)),
+          clarityPct: Number((100 - silencePct).toFixed(1))
+        }
+      };
+    }
+
+    function encodePcmToWav(samples, sampleRate) {
+      const buffer = new ArrayBuffer(44 + samples.length * 2);
+      const view = new DataView(buffer);
+      function writeStr(offset, str) {
+        for (let i = 0; i < str.length; i++) view.setUint8(offset + i, str.charCodeAt(i));
+      }
+      writeStr(0, 'RIFF');
+      view.setUint32(4, 36 + samples.length * 2, true);
+      writeStr(8, 'WAVE');
+      writeStr(12, 'fmt ');
+      view.setUint32(16, 16, true);
+      view.setUint16(20, 1, true);
+      view.setUint16(22, 1, true);
+      view.setUint32(24, sampleRate, true);
+      view.setUint32(28, sampleRate * 2, true);
+      view.setUint16(32, 2, true);
+      view.setUint16(34, 16, true);
+      writeStr(36, 'data');
+      view.setUint32(40, samples.length * 2, true);
+      let offset = 44;
+      for (let i = 0; i < samples.length; i++) {
+        const s = Math.max(-1, Math.min(1, samples[i]));
+        view.setInt16(offset, s < 0 ? s * 0x8000 : s * 0x7fff, true);
+        offset += 2;
+      }
+      return new Blob([buffer], { type: 'audio/wav' });
+    }
+
+    function downsampleForCanvas(channelData, bars = 120) {
+      const step = Math.max(1, Math.floor(channelData.length / bars));
+      const out = [];
+      for (let i = 0; i < bars; i++) {
+        let peak = 0;
+        const start = i * step;
+        const end = Math.min(channelData.length, start + step);
+        for (let j = start; j < end; j++) {
+          const v = Math.abs(channelData[j]);
+          if (v > peak) peak = v;
+        }
+        out.push(peak);
+      }
+      const maxPeak = Math.max(...out, 0.01);
+      return out.map(v => Math.max(0.08, v / maxPeak));
+    }
+
+    function drawWaveform(bars, progressRatio = 0) {
+      const canvas = document.getElementById('waveformCanvas');
+      if (!canvas) return;
+      const dpr = window.devicePixelRatio || 1;
+      const rect = canvas.getBoundingClientRect();
+      const width = Math.max(240, rect.width || 360);
+      const height = 88;
+      canvas.width = width * dpr;
+      canvas.height = height * dpr;
+      const ctx = canvas.getContext('2d');
+      ctx.scale(dpr, dpr);
+      ctx.clearRect(0, 0, width, height);
+
+      const data = bars && bars.length ? bars : Array.from({ length: 80 }, () => 0.2);
+      const gap = 2;
+      const barW = Math.max(2, (width - gap * (data.length - 1)) / data.length);
+      const midY = height / 2;
+
+      data.forEach((amp, i) => {
+        const x = i * (barW + gap);
+        const h = Math.max(4, amp * (height - 14));
+        const ratio = i / data.length;
+        ctx.fillStyle = ratio <= progressRatio ? '#818cf8' : '#334155';
+        ctx.beginPath();
+        ctx.roundRect(x, midY - h / 2, barW, h, 2);
+        ctx.fill();
+      });
+    }
+
+    function attachAudioToPlayer(blob, fileName, sourceLabel, durationSec, waveform, acoustic) {
+      if (state.audioBlobUrl) {
+        try { URL.revokeObjectURL(state.audioBlobUrl); } catch (_) {}
+      }
+      state.audioBlobUrl = URL.createObjectURL(blob);
+      state.audioFileName = fileName;
+      state.audioSourceLabel = sourceLabel;
+      state.audioDurationSec = durationSec;
+      state.waveformSamples = waveform;
+      state.acoustic = acoustic;
+
+      const player = document.getElementById('audioPlayer');
+      player.src = state.audioBlobUrl;
+
+      document.getElementById('audioSourceBadge').innerHTML = `<span class="w-1.5 h-1.5 rounded-full bg-emerald-400"></span> ${escapeHtml(sourceLabel)}`;
+      document.getElementById('audioTitleBadge').textContent = fileName;
+      document.getElementById('audioDurationBadge').textContent = formatClock(durationSec);
+      document.getElementById('acousticSilence').textContent = `${acoustic.silencePct}%`;
+      document.getElementById('acousticPace').textContent = `${acoustic.pace} 字/分`;
+      document.getElementById('acousticClarity').textContent = `${acoustic.clarityPct}%`;
+
+      drawWaveform(waveform, 0);
+    }
+
+    // =========================================================
+    // 5. Core Bullshit Detection & Meeting Summary Engine
+    // =========================================================
+    function analyzeTranscript(rawText) {
+      const dict = getFullDictionary();
+      const lines = rawText.split(/\n+/).map(l => l.trim()).filter(Boolean);
+
+      // Flatten all phrase patterns sorted longest-first to avoid partial overlap
+      const patterns = [];
+      for (const [catKey, cat] of Object.entries(dict)) {
+        for (const w of cat.words) {
+          if (w && w.trim()) {
+            patterns.push({ word: w.trim(), category: catKey, label: cat.label, tip: cat.tip });
+          }
+        }
+      }
+      patterns.sort((a, b) => b.word.length - a.word.length);
+
+      const categoryCounts = { jargon: 0, filler: 0, circular: 0, deferral: 0 };
+      const speakerStats = {};
+      const segments = [];
+
+      let totalChars = 0;
+      let totalBsChars = 0;
+      let totalHits = 0;
+
+      const decisions = [];
+      const actions = [];
+      const risks = [];
+
+      const actionRegex = /(负责|提交|完成|上线|发到|给到|输出|补充|清理|恢复|校验|压测|发放|跟进).{2,30}|(明天|今天|本周|下周|周五|周四|周二|\d+月\d+号|\d+:\d+|下班前|上午|下午).{2,30}/;
+      const decisionRegex = /(结论|决定|根因|恢复至|超支|影响|直接节省|必须上线|已完成|上升到了|统一|确认|方案)/;
+
+      lines.forEach((line, idx) => {
+        let speaker = `发言人 ${idx + 1}`;
+        let content = line;
+        const matchSpeaker = line.match(/^([^：:]{1,12})[：:]\s*(.+)$/);
+        if (matchSpeaker) {
+          speaker = matchSpeaker[1].trim();
+          content = matchSpeaker[2].trim();
+        }
+
+        const charLen = content.replace(/\s+/g, '').length;
+        totalChars += charLen;
+
+        // Scan matches non-overlapping
+        const hits = [];
+        let cursor = 0;
+        while (cursor < content.length) {
+          let matched = null;
+          for (const p of patterns) {
+            if (content.startsWith(p.word, cursor)) {
+              matched = p;
+              break;
+            }
+          }
+          if (matched) {
+            hits.push({ start: cursor, end: cursor + matched.word.length, ...matched });
+            categoryCounts[matched.category]++;
+            totalHits++;
+            cursor += matched.word.length;
+          } else {
+            cursor++;
+          }
+        }
+
+        const bsCharLen = hits.reduce((acc, h) => acc + h.word.length, 0);
+        // Also weight sentences heavy with hits
+        const segBsRatio = charLen > 0 ? Math.min(100, Math.round(((bsCharLen * 2.1) / charLen) * 100)) : 0;
+        totalBsChars += Math.min(charLen, bsCharLen * 2.1);
+
+        // Build dehydrated sentence (remove detected BS phrases & clean punctuation)
+        let dehydrated = '';
+        let lastPos = 0;
+        for (const h of hits) {
+          dehydrated += content.slice(lastPos, h.start);
+          lastPos = h.end;
+        }
+        dehydrated += content.slice(lastPos);
+        dehydrated = dehydrated
+          .replace(/[，,、]{2,}/g, '，')
+          .replace(/^[，,、。\s]+/, '')
+          .replace(/[，,、]+([。！？])/g, '$1')
+          .trim();
+
+        const hasAction = actionRegex.test(content) && segBsRatio < 65;
+        const hasDecision = decisionRegex.test(content) && segBsRatio < 55;
+        const hasDeferral = hits.some(h => h.category === 'deferral');
+
+        if (hasDecision && dehydrated.length >= 8) {
+          decisions.push({ speaker, text: dehydrated });
+        }
+        if (hasAction && dehydrated.length >= 8) {
+          const deadlineMatch = content.match(/(今天\d*[:：]?\d*前?|明天[^，。]*前?|本周[^，。]*前?|下周[^，。]*前?|周[一二三四五六日天][^，。]*前?|\d+月\d+号前?)/);
+          actions.push({
+            owner: speaker,
+            deadline: deadlineMatch ? deadlineMatch[0] : '待明确截止时间',
+            task: dehydrated
+          });
+        }
+        if (hasDeferral) {
+          risks.push({ speaker, text: content });
+        }
+
+        if (!speakerStats[speaker]) {
+          speakerStats[speaker] = { speaker, totalChars: 0, bsWeightedChars: 0, hits: 0, lines: 0 };
+        }
+        speakerStats[speaker].totalChars += charLen;
+        speakerStats[speaker].bsWeightedChars += Math.min(charLen, bsCharLen * 2.1);
+        speakerStats[speaker].hits += hits.length;
+        speakerStats[speaker].lines += 1;
+
+        segments.push({
+          id: idx + 1,
+          timestamp: formatClock(Math.round((idx / Math.max(1, lines.length)) * state.durationMin * 60)),
+          speaker,
+          content,
+          dehydrated,
+          hits,
+          bsRatio: segBsRatio,
+          hasAction,
+          hasDecision
+        });
+      });
+
+      const bsRatio = totalChars > 0 ? Math.min(98, Math.round((totalBsChars / totalChars) * 100)) : 0;
+      const signalRatio = Math.max(2, 100 - bsRatio);
+      const wastedMin = Number(((state.durationMin * bsRatio) / 100).toFixed(1));
+      const compressedMin = Math.max(1, Math.round(state.durationMin - wastedMin));
+      const wastedCost = Math.round((wastedMin / 60) * state.attendees * state.hourlyRate);
+
+      // Grade classification
+      let grade = { label: '高效干货', badgeClass: 'bg-emerald-100 text-emerald-700', color: '#10b981' };
+      if (bsRatio >= 45) {
+        grade = { label: '重度注水', badgeClass: 'bg-rose-100 text-rose-700', color: '#ef4444' };
+      } else if (bsRatio >= 25) {
+        grade = { label: '轻度含水', badgeClass: 'bg-amber-100 text-amber-700', color: '#f59e0b' };
+      }
+
+      // Fallback summary if text is short
+      if (decisions.length === 0 && segments.length > 0) {
+        const bestSeg = [...segments].sort((a, b) => a.bsRatio - b.bsRatio)[0];
+        if (bestSeg) decisions.push({ speaker: bestSeg.speaker, text: bestSeg.dehydrated || bestSeg.content });
+      }
+
+      const leaderboard = Object.values(speakerStats)
+        .map(s => ({
+          ...s,
+          bsPct: s.totalChars > 0 ? Math.min(100, Math.round((s.bsWeightedChars / s.totalChars) * 100)) : 0
+        }))
+        .sort((a, b) => b.bsPct - a.bsPct);
+
+      const oneLiner = `本次「${state.meetingTitle}」共 ${segments.length} 段发言、历时 ${state.durationMin} 分钟，检测到 ${totalHits} 处无效废话（含水量 ${bsRatio}%），核心产出 ${decisions.length} 条结论与 ${actions.length} 项待办；脱水后会议本可在 ${compressedMin} 分钟内结束。`;
+
+      return {
+        bsRatio,
+        signalRatio,
+        totalHits,
+        wastedMin,
+        compressedMin,
+        wastedCost,
+        grade,
+        categoryCounts,
+        segments,
+        decisions,
+        actions,
+        risks,
+        leaderboard,
+        oneLiner,
+        analyzedAt: new Date().toLocaleString('zh-CN', { hour12: false })
+      };
+    }
+
+    // =========================================================
+    // 6. UI Rendering
+    // =========================================================
+    function renderAll() {
+      const res = state.analysis;
+      if (!res) return;
+
+      // KPIs
+      document.getElementById('kpiBsRatio').textContent = `${res.bsRatio}%`;
+      document.getElementById('kpiBsCount').textContent = `命中 ${res.totalHits} 处`;
+      document.getElementById('kpiBsBar').style.width = `${res.bsRatio}%`;
+      const gradeEl = document.getElementById('kpiGradeBadge');
+      gradeEl.textContent = res.grade.label;
+      gradeEl.className = `text-[11px] font-bold px-2 py-0.5 rounded-full ${res.grade.badgeClass}`;
+
+      document.getElementById('kpiSignalRatio').textContent = `${res.signalRatio}%`;
+      document.getElementById('kpiActionCount').textContent = `${res.actions.length} 项待办`;
+      document.getElementById('kpiSignalBar').style.width = `${res.signalRatio}%`;
+
+      document.getElementById('kpiWastedTime').textContent = `${res.wastedMin} 分`;
+      document.getElementById('kpiTotalDuration').textContent = `/ 共 ${state.durationMin} 分`;
+      document.getElementById('kpiTimeTip').textContent = `脱水后可压缩至 ${res.compressedMin} 分钟`;
+
+      document.getElementById('kpiWastedCost').textContent = `¥${res.wastedCost.toLocaleString()}`;
+      document.getElementById('kpiAttendeesMeta').textContent = `${state.attendees}人 · ¥${state.hourlyRate}/时`;
+
+      // Summary
+      document.getElementById('summaryOneLiner').textContent = res.oneLiner;
+
+      const decEl = document.getElementById('summaryDecisions');
+      decEl.innerHTML = res.decisions.length
+        ? res.decisions.map(d => `
+            <li class="flex items-start gap-2 bg-slate-50 rounded-xl p-2.5 border border-slate-100">
+              <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 mt-2 shrink-0"></span>
+              <span><strong class="text-slate-900">${escapeHtml(d.speaker)}：</strong>${escapeHtml(d.text)}</span>
+            </li>
+          `).join('')
+        : '<li class="text-xs text-slate-400">未检测到明确结论，建议会后补充核心共识。</li>';
+
+      const actEl = document.getElementById('summaryActions');
+      actEl.innerHTML = res.actions.length
+        ? res.actions.map(a => `
+            <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-2 p-3 rounded-xl bg-white border border-slate-200">
+              <div class="flex items-start gap-2.5 min-w-0">
+                <span class="inline-flex items-center px-2 py-0.5 rounded-md text-xs font-bold bg-indigo-100 text-indigo-700 shrink-0">${escapeHtml(a.owner)}</span>
+                <p class="text-sm text-slate-800 leading-snug">${escapeHtml(a.task)}</p>
+              </div>
+              <span class="inline-flex items-center gap-1 text-xs font-medium text-amber-700 bg-amber-50 px-2.5 py-1 rounded-lg shrink-0 self-start sm:self-center">
+                <i data-lucide="calendar-clock" class="w-3.5 h-3.5"></i> ${escapeHtml(a.deadline)}
+              </span>
+            </div>
+          `).join('')
+        : '<p class="text-xs text-slate-400 p-2">未检测到明确待办（缺少责任人或截止时间）。</p>';
+
+      const riskEl = document.getElementById('summaryRisks');
+      riskEl.innerHTML = res.risks.length
+        ? res.risks.map(r => `
+            <li class="flex items-start gap-2 text-xs sm:text-sm text-amber-900 bg-amber-50/80 border border-amber-200/70 rounded-xl p-2.5">
+              <span class="font-bold shrink-0">[推诿风险]</span>
+              <span><strong>${escapeHtml(r.speaker)}：</strong>${escapeHtml(r.text)}</span>
+            </li>
+          `).join('')
+        : '<li class="text-xs text-emerald-700 bg-emerald-50 rounded-xl p-2.5">太棒了，未检测到明显的推诿拖延话术。</li>';
+
+      // Leaderboard
+      const lbEl = document.getElementById('speakerLeaderboard');
+      lbEl.innerHTML = res.leaderboard.map((s, idx) => {
+        const barColor = s.bsPct >= 45 ? 'bg-rose-500' : s.bsPct >= 25 ? 'bg-amber-500' : 'bg-emerald-500';
+        const tag = s.bsPct >= 45 ? '水王预警' : s.bsPct >= 25 ? '偶有废话' : '干货担当';
+        return `
+          <div>
+            <div class="flex items-center justify-between text-xs mb-1">
+              <div class="flex items-center gap-2">
+                <span class="w-5 h-5 rounded-full bg-slate-100 text-slate-600 font-bold inline-flex items-center justify-center">${idx + 1}</span>
+                <span class="font-bold text-slate-800">${escapeHtml(s.speaker)}</span>
+                <span class="text-[11px] text-slate-400">${tag} · 命中 ${s.hits} 处</span>
+              </div>
+              <span class="font-bold text-slate-700">${s.bsPct}%</span>
+            </div>
+            <div class="w-full h-2 bg-slate-100 rounded-full overflow-hidden">
+              <div class="${barColor} h-full rounded-full transition-all duration-500" style="width: ${s.bsPct}%"></div>
+            </div>
+          </div>
+        `;
+      }).join('');
+
+      // Chart
+      renderCategoryChart(res.categoryCounts);
+
+      // Transcript
+      renderTranscript(res.segments);
+
+      if (window.lucide) window.lucide.createIcons();
+    }
+
+    function renderCategoryChart(counts) {
+      const ctx = document.getElementById('categoryChart');
+      if (!ctx) return;
+      const values = [counts.jargon, counts.filler, counts.circular, counts.deferral];
+      const total = values.reduce((a, b) => a + b, 0);
+
+      if (state.categoryChart) {
+        state.categoryChart.destroy();
+      }
+      state.categoryChart = new Chart(ctx, {
+        type: 'doughnut',
+        data: {
+          labels: ['黑话空话', '口癖水词', '正确废话', '推诿拖延'],
+          datasets: [{
+            data: total > 0 ? values : [1],
+            backgroundColor: total > 0
+              ? ['#ef4444', '#f59e0b', '#a855f7', '#0ea5e9']
+              : ['#e2e8f0'],
+            borderWidth: 2,
+            borderColor: '#ffffff',
+            hoverOffset: 6
+          }]
+        },
+        options: {
+          responsive: true,
+          maintainAspectRatio: false,
+          cutout: '62%',
+          plugins: {
+            legend: {
+              position: 'right',
+              labels: {
+                boxWidth: 12,
+                padding: 14,
+                font: { size: 12 }
+              }
+            },
+            tooltip: {
+              callbacks: {
+                label: (item) => total > 0 ? ` ${item.label}: ${item.raw} 处` : ' 暂无废话命中'
+              }
+            }
+          }
+        }
+      });
+    }
+
+    function buildHighlightedHtml(segment) {
+      if (state.dehydrateMode) {
+        return segment.dehydrated
+          ? `<span class="text-slate-800">${escapeHtml(segment.dehydrated)}</span>`
+          : `<span class="italic text-slate-400">（本句全为废话，已自动折叠过滤）</span>`;
+      }
+
+      const content = segment.content;
+      const hits = segment.hits.filter(h => state.filterCategory === 'all' || h.category === state.filterCategory);
+      if (hits.length === 0) return escapeHtml(content);
+
+      let out = '';
+      let last = 0;
+      for (const h of hits) {
+        out += escapeHtml(content.slice(last, h.start));
+        out += `<span class="bs-mark bs-${h.category}">${escapeHtml(h.word)}<span class="bs-tooltip"><strong>${escapeHtml(h.label)}</strong><br/>${escapeHtml(h.tip)}</span></span>`;
+        last = h.end;
+      }
+      out += escapeHtml(content.slice(last));
+      return out;
+    }
+
+    function renderTranscript(segments) {
+      const filtered = state.filterCategory === 'all'
+        ? segments
+        : segments.filter(s => s.hits.some(h => h.category === state.filterCategory));
+
+      document.getElementById('transcriptSegmentCount').textContent = `${filtered.length} / ${segments.length} 条发言`;
+      const listEl = document.getElementById('transcriptList');
+
+      if (filtered.length === 0) {
+        listEl.innerHTML = `<div class="p-8 text-center text-sm text-slate-400">当前筛选条件下没有匹配的发言记录</div>`;
+        return;
+      }
+
+      listEl.innerHTML = filtered.map(seg => {
+        const ratioBadge = seg.bsRatio >= 45
+          ? 'bg-rose-50 text-rose-700 border-rose-200'
+          : seg.bsRatio >= 20
+            ? 'bg-amber-50 text-amber-700 border-amber-200'
+            : 'bg-emerald-50 text-emerald-700 border-emerald-200';
+        const badges = [];
+        if (seg.hasDecision) badges.push('<span class="text-[11px] px-1.5 py-0.5 rounded bg-emerald-100 text-emerald-700 font-semibold">核心结论</span>');
+        if (seg.hasAction) badges.push('<span class="text-[11px] px-1.5 py-0.5 rounded bg-indigo-100 text-indigo-700 font-semibold">含待办</span>');
+
+        return `
+          <div class="p-4 sm:px-5 hover:bg-slate-50/70 transition flex flex-col sm:flex-row gap-3">
+            <div class="sm:w-32 shrink-0 flex sm:flex-col items-center sm:items-start justify-between gap-1">
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-mono text-slate-400">${seg.timestamp}</span>
+                <span class="text-sm font-bold text-slate-900">${escapeHtml(seg.speaker)}</span>
+              </div>
+              <span class="text-[11px] font-semibold px-2 py-0.5 rounded-full border ${ratioBadge}">含水 ${seg.bsRatio}%</span>
+            </div>
+            <div class="flex-1 min-w-0">
+              <div class="text-sm leading-7 text-slate-700">${buildHighlightedHtml(seg)}</div>
+              ${badges.length ? `<div class="mt-2 flex flex-wrap gap-1.5">${badges.join('')}</div>` : ''}
+            </div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    // =========================================================
+    // 7. Standalone Offline HTML Report Exporter
+    // =========================================================
+    function buildExportHtmlString() {
+      const res = state.analysis;
+      if (!res) return '';
+
+      const c = res.categoryCounts;
+      const maxCat = Math.max(1, c.jargon, c.filler, c.circular, c.deferral);
+      const bars = [
+        { name: '黑话空话', val: c.jargon, color: '#ef4444' },
+        { name: '口癖水词', val: c.filler, color: '#f59e0b' },
+        { name: '正确废话', val: c.circular, color: '#a855f7' },
+        { name: '推诿拖延', val: c.deferral, color: '#0ea5e9' }
+      ];
+
+      const svgChart = `
+        <svg viewBox="0 0 460 150" width="100%" height="150" xmlns="http://www.w3.org/2000/svg" style="font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', sans-serif;">
+          ${bars.map((b, i) => {
+            const y = 14 + i * 34;
+            const w = Math.max(4, Math.round((b.val / maxCat) * 280));
+            return `
+              <text x="0" y="${y + 16}" font-size="13" fill="#334155" font-weight="600">${b.name}</text>
+              <rect x="86" y="${y + 2}" width="280" height="18" rx="9" fill="#f1f5f9" />
+              <rect x="86" y="${y + 2}" width="${w}" height="18" rx="9" fill="${b.color}" />
+              <text x="${96 + w}" y="${y + 16}" font-size="13" fill="#0f172a" font-weight="700">${b.val} 处</text>
+            `;
+          }).join('')}
+        </svg>
+      `;
+
+      const transcriptRows = res.segments.map(seg => {
+        let html = '';
+        let last = 0;
+        for (const h of seg.hits) {
+          html += escapeHtml(seg.content.slice(last, h.start));
+          html += `<mark class="m-${h.category}" title="${escapeHtml(h.label)}：${escapeHtml(h.tip)}">${escapeHtml(h.word)}</mark>`;
+          last = h.end;
+        }
+        html += escapeHtml(seg.content.slice(last));
+        return `
+          <tr>
+            <td class="nowrap"><strong>${escapeHtml(seg.speaker)}</strong><div class="muted">${seg.timestamp}</div></td>
+            <td>${html}</td>
+            <td class="dehydrated">${escapeHtml(seg.dehydrated || '（纯废话，建议略过）')}</td>
+            <td class="nowrap center"><span class="pill ${seg.bsRatio >= 45 ? 'p-red' : seg.bsRatio >= 20 ? 'p-amber' : 'p-green'}">${seg.bsRatio}%</span></td>
+          </tr>
+        `;
+      }).join('');
+
+      return `<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>${escapeHtml(state.meetingTitle)} - 会议总结与废话检测报告</title>
+<style>
+  * { box-sizing: border-box; }
+  body { margin: 0; padding: 28px 18px; background: #f8fafc; color: #0f172a; font-family: -apple-system, BlinkMacSystemFont, 'PingFang SC', 'Microsoft YaHei', sans-serif; line-height: 1.65; }
+  .wrap { max-width: 960px; margin: 0 auto; background: #ffffff; border: 1px solid #e2e8f0; border-radius: 20px; overflow: hidden; box-shadow: 0 12px 30px rgba(15,23,42,0.06); }
+  .hero { background: linear-gradient(135deg, #312e81 0%, #4f46e5 100%); color: #fff; padding: 30px 32px; }
+  .hero h1 { margin: 0 0 8px; font-size: 24px; }
+  .meta { font-size: 13px; opacity: 0.88; display: flex; flex-wrap: wrap; gap: 16px; }
+  .body { padding: 28px 32px; }
+  .kpis { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 26px; }
+  .kpi { background: #f8fafc; border: 1px solid #e2e8f0; border-radius: 14px; padding: 14px 16px; }
+  .kpi .label { font-size: 12px; color: #64748b; }
+  .kpi .val { font-size: 24px; font-weight: 800; margin-top: 4px; }
+  .c-red { color: #e11d48; } .c-green { color: #059669; } .c-indigo { color: #4f46e5; } .c-slate { color: #0f172a; }
+  h2 { font-size: 17px; margin: 26px 0 12px; padding-bottom: 8px; border-bottom: 2px solid #f1f5f9; color: #1e293b; }
+  .summary-box { background: #eef2ff; border-left: 4px solid #4f46e5; padding: 14px 18px; border-radius: 0 12px 12px 0; font-size: 14px; }
+  .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; }
+  ul { padding-left: 20px; margin: 8px 0; }
+  li { margin-bottom: 6px; font-size: 14px; }
+  .action-item { display: flex; justify-content: space-between; gap: 12px; padding: 10px 14px; border: 1px solid #e2e8f0; border-radius: 10px; margin-bottom: 8px; font-size: 14px; }
+  .owner { background: #e0e7ff; color: #3730a3; font-weight: 700; padding: 2px 8px; border-radius: 6px; font-size: 12px; margin-right: 6px; }
+  .ddl { color: #b45309; background: #fef3c7; padding: 2px 8px; border-radius: 6px; font-size: 12px; white-space: nowrap; align-self: flex-start; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; margin-top: 10px; }
+  th, td { border: 1px solid #e2e8f0; padding: 10px 12px; text-align: left; vertical-align: top; }
+  th { background: #f8fafc; font-weight: 700; color: #475569; }
+  .nowrap { white-space: nowrap; }
+  .center { text-align: center; }
+  .muted { font-size: 11px; color: #94a3b8; }
+  .dehydrated { color: #0f766e; background: #f0fdfa; }
+  mark { padding: 1px 4px; border-radius: 4px; }
+  .m-jargon { background: #fee2e2; color: #b91c1c; }
+  .m-filler { background: #fef3c7; color: #b45309; }
+  .m-circular { background: #f3e8ff; color: #7e22ce; }
+  .m-deferral { background: #e0f2fe; color: #0369a1; }
+  .pill { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 12px; font-weight: 700; }
+  .p-red { background: #fee2e2; color: #b91c1c; }
+  .p-amber { background: #fef3c7; color: #b45309; }
+  .p-green { background: #d1fae5; color: #047857; }
+  .footer { text-align: center; font-size: 12px; color: #94a3b8; padding: 18px; border-top: 1px solid #f1f5f9; }
+  @media (max-width: 720px) { .kpis, .grid-2 { grid-template-columns: 1fr 1fr; } }
+  @media print { body { background: #fff; padding: 0; } .wrap { box-shadow: none; border: none; } }
+</style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="hero">
+      <h1>${escapeHtml(state.meetingTitle)}</h1>
+      <div class="meta">
+        <span>生成时间：${escapeHtml(res.analyzedAt)}</span>
+        <span>音频来源：${escapeHtml(state.audioFileName)}</span>
+        <span>参会人数：${state.attendees} 人</span>
+        <span>会议时长：${state.durationMin} 分钟</span>
+        <span>评级：${escapeHtml(res.grade.label)}</span>
+      </div>
+    </div>
+    <div class="body">
+      <div class="kpis">
+        <div class="kpi"><div class="label">废话指数（含水量）</div><div class="val c-red">${res.bsRatio}%</div></div>
+        <div class="kpi"><div class="label">干货信息浓度</div><div class="val c-green">${res.signalRatio}%</div></div>
+        <div class="kpi"><div class="label">预估浪费时间</div><div class="val c-slate">${res.wastedMin} 分钟</div></div>
+        <div class="kpi"><div class="label">废话人力成本</div><div class="val c-indigo">¥${res.wastedCost.toLocaleString()}</div></div>
+      </div>
+
+      <h2>一、核心会议摘要</h2>
+      <div class="summary-box">${escapeHtml(res.oneLiner)}</div>
+
+      <div class="grid-2">
+        <div>
+          <h2>二、关键结论与共识</h2>
+          <ul>
+            ${res.decisions.map(d => `<li><strong>${escapeHtml(d.speaker)}：</strong>${escapeHtml(d.text)}</li>`).join('')}
+          </ul>
+        </div>
+        <div>
+          <h2>三、废话类型分布</h2>
+          ${svgChart}
+        </div>
+      </div>
+
+      <h2>四、待办事项（Action Items）</h2>
+      ${res.actions.length
+        ? res.actions.map(a => `<div class="action-item"><div><span class="owner">${escapeHtml(a.owner)}</span>${escapeHtml(a.task)}</div><span class="ddl">${escapeHtml(a.deadline)}</span></div>`).join('')
+        : '<p class="muted">未识别到明确待办事项。</p>'
+      }
+
+      ${res.risks.length ? `
+      <h2>五、推诿与风险预警</h2>
+      <ul>${res.risks.map(r => `<li><strong>${escapeHtml(r.speaker)}：</strong>${escapeHtml(r.text)}</li>`).join('')}</ul>
+      ` : ''}
+
+      <h2>${res.risks.length ? '六' : '五'}、逐句废话标注与脱水对照</h2>
+      <table>
+        <thead>
+          <tr><th>发言人</th><th>原始发言（高亮废话）</th><th>脱水精简版</th><th class="center">含水率</th></tr>
+        </thead>
+        <tbody>${transcriptRows}</tbody>
+      </table>
+    </div>
+    <div class="footer">由「言简意赅 · 会议总结与废话检测台」自动生成 · 独立离线 HTML 报告</div>
+  </div>
+</body>
+</html>`;
+    }
+
+    function downloadHtmlReport() {
+      const html = buildExportHtmlString();
+      const blob = new Blob([html], { type: 'text/html;charset=utf-8' });
+      const url = URL.createObjectURL(blob);
+      const safeTitle = (state.meetingTitle || '会议报告').replace(/[\\/:*?"<>|\s]+/g, '_');
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = `${safeTitle}_废话检测报告.html`;
+      document.body.appendChild(a);
+      a.click();
+      a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 2000);
+      showToast('独立 HTML 报告已导出下载！', 'success');
+    }
+
+    // =========================================================
+    // 8. Actions & Event Bindings
+    // =========================================================
+    function runGenerationAndAnalysis(showNotification = true) {
+      state.meetingTitle = document.getElementById('meetingTitleInput').value.trim() || '未命名会议';
+      state.attendees = Math.max(1, Number(document.getElementById('attendeesInput').value) || 1);
+      state.durationMin = Math.max(1, Number(document.getElementById('durationInput').value) || 15);
+      state.scriptText = document.getElementById('scriptTextarea').value.trim();
+
+      if (!state.scriptText) {
+        showToast('请先输入或选择一个会议脚本再生成音频', 'warning');
+        return;
+      }
+
+      const synth = synthesizeMeetingWav(state.scriptText);
+      const safeName = state.meetingTitle.replace(/[\\/:*?"<>|\s]+/g, '_') + '.wav';
+      attachAudioToPlayer(synth.blob, safeName, '已生成会议音频', synth.durationSec, synth.waveform, synth.acoustic);
+
+      state.analysis = analyzeTranscript(state.scriptText);
+      renderAll();
+      if (showNotification) {
+        showToast('会议音频已生成并完成废话检测与总结！', 'success');
+      }
+    }
+
+    function switchTab(tabName) {
+      state.activeTab = tabName;
+      document.querySelectorAll('[data-input-tab]').forEach(btn => {
+        const isActive = btn.dataset.inputTab === tabName;
+        btn.classList.toggle('active', isActive);
+        btn.classList.toggle('text-slate-600', !isActive);
+      });
+      document.getElementById('panelGenerate').classList.toggle('hidden', tabName !== 'generate');
+      document.getElementById('panelRecord').classList.toggle('hidden', tabName !== 'record');
+      document.getElementById('panelUpload').classList.toggle('hidden', tabName !== 'upload');
+    }
+
+    function selectPreset(key) {
+      const p = PRESETS[key];
+      if (!p) return;
+      document.querySelectorAll('.preset-card').forEach(card => {
+        const active = card.dataset.preset === key;
+        card.classList.toggle('border-2', active);
+        card.classList.toggle('border-indigo-500', active);
+        card.classList.toggle('bg-indigo-50/60', active);
+        card.classList.toggle('border', !active);
+        card.classList.toggle('border-slate-200', !active);
+        card.classList.toggle('bg-white', !active);
+      });
+      document.getElementById('meetingTitleInput').value = p.title;
+      document.getElementById('attendeesInput').value = p.attendees;
+      document.getElementById('durationInput').value = p.duration;
+      document.getElementById('scriptTextarea').value = p.script;
+      updateCharCount();
+      runGenerationAndAnalysis(true);
+    }
+
+    function updateCharCount() {
+      const len = document.getElementById('scriptTextarea').value.replace(/\s+/g, '').length;
+      document.getElementById('scriptCharCount').textContent = `${len} 字`;
+    }
+
+    function toggleSpeechPreview() {
+      if (!('speechSynthesis' in window)) {
+        showToast('当前浏览器不支持语音朗读 API，可直接点击右侧播放器试听合成音频', 'warning');
+        return;
+      }
+      if (state.isSpeaking) {
+        window.speechSynthesis.cancel();
+        state.isSpeaking = false;
+        document.getElementById('speakBtnLabel').textContent = '语音朗读试听';
+        return;
+      }
+      const text = document.getElementById('scriptTextarea').value.trim();
+      if (!text) return;
+      window.speechSynthesis.cancel();
+      const utter = new SpeechSynthesisUtterance(text.replace(/\n+/g, '。'));
+      utter.lang = 'zh-CN';
+      utter.rate = 1.1;
+      utter.onend = () => {
+        state.isSpeaking = false;
+        document.getElementById('speakBtnLabel').textContent = '语音朗读试听';
+      };
+      utter.onerror = () => {
+        state.isSpeaking = false;
+        document.getElementById('speakBtnLabel').textContent = '语音朗读试听';
+      };
+      state.isSpeaking = true;
+      document.getElementById('speakBtnLabel').textContent = '停止朗读';
+      window.speechSynthesis.speak(utter);
+    }
+
+    // Live Recording + SpeechRecognition
+    async function toggleRecording() {
+      if (state.isRecording) {
+        stopRecording();
+      } else {
+        await startRecording();
+      }
+    }
+
+    async function startRecording() {
+      if (!navigator.mediaDevices || !navigator.mediaDevices.getUserMedia) {
+        showToast('当前环境不支持麦克风录音，请使用「生成会议音频」或「上传音频」', 'warning');
+        return;
+      }
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
+        state.recordedChunks = [];
+        state.mediaRecorder = new MediaRecorder(stream);
+        state.mediaRecorder.ondataavailable = (e) => {
+          if (e.data && e.data.size > 0) state.recordedChunks.push(e.data);
+        };
+        state.mediaRecorder.onstop = async () => {
+          stream.getTracks().forEach(t => t.stop());
+          const blob = new Blob(state.recordedChunks, { type: 'audio/webm' });
+          const dur = Math.max(1, Math.round((Date.now() - state.recordStartTime) / 1000));
+          const bars = Array.from({ length: 100 }, () => 0.15 + Math.random() * 0.75);
+          attachAudioToPlayer(blob, `实时录音_${formatClock(dur).replace(':', 'm')}s.webm`, '实时录音', dur, bars, {
+            silencePct: 11.5,
+            pace: 205,
+            clarityPct: 88.5
+          });
+          const liveText = document.getElementById('liveTranscriptArea').value.trim();
+          if (liveText) {
+            state.scriptText = liveText;
+            state.analysis = analyzeTranscript(liveText);
+            renderAll();
+            showToast('录音已完成并自动生成废话检测报告！', 'success');
+          } else {
+            showToast('录音已保存，可在下方补充转写文字后点击检测', 'info');
+          }
+        };
+        state.mediaRecorder.start();
+
+        // Optional live SpeechRecognition
+        const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+        if (SR) {
+          state.recognition = new SR();
+          state.recognition.lang = 'zh-CN';
+          state.recognition.continuous = true;
+          state.recognition.interimResults = false;
+          state.recognition.onresult = (event) => {
+            const speaker = document.getElementById('liveSpeakerInput').value.trim() || '我';
+            const area = document.getElementById('liveTranscriptArea');
+            for (let i = event.resultIndex; i < event.results.length; i++) {
+              if (event.results[i].isFinal) {
+                const seg = event.results[i][0].transcript.trim();
+                if (seg) {
+                  area.value += (area.value ? '\n' : '') + `${speaker}：${seg}`;
+                  state.scriptText = area.value;
+                  state.analysis = analyzeTranscript(area.value);
+                  renderAll();
+                }
+              }
+            }
+          };
+          try { state.recognition.start(); } catch (_) {}
+        }
+
+        state.isRecording = true;
+        state.recordStartTime = Date.now();
+        document.getElementById('btnToggleRecord').classList.add('pulse-ring');
+        document.getElementById('recordStatusText').textContent = '正在录制会议音频并实时检测...';
+        clearInterval(state.recordTimerId);
+        state.recordTimerId = setInterval(() => {
+          const sec = Math.floor((Date.now() - state.recordStartTime) / 1000);
+          document.getElementById('recordTimer').textContent = formatClock(sec);
+        }, 500);
+      } catch (err) {
+        showToast('无法访问麦克风权限，请改用「生成会议音频」或「上传音频」', 'error');
+      }
+    }
+
+    function stopRecording() {
+      state.isRecording = false;
+      clearInterval(state.recordTimerId);
+      document.getElementById('btnToggleRecord').classList.remove('pulse-ring');
+      document.getElementById('recordStatusText').textContent = '录音已结束，点击可重新录制';
+      if (state.recognition) {
+        try { state.recognition.stop(); } catch (_) {}
+        state.recognition = null;
+      }
+      if (state.mediaRecorder && state.mediaRecorder.state !== 'inactive') {
+        state.mediaRecorder.stop();
+      }
+    }
+
+    // Uploaded Audio Handler
+    async function handleAudioFile(file) {
+      if (!file) return;
+      document.getElementById('uploadFileInfo').classList.remove('hidden');
+      document.getElementById('uploadedFileName').textContent = file.name;
+      document.getElementById('uploadedFileMeta').textContent = `${(file.size / 1024).toFixed(1)} KB · 正在解码声学波形...`;
+
+      let durationSec = 30;
+      let waveform = Array.from({ length: 120 }, () => 0.15 + Math.random() * 0.75);
+      let silencePct = 15.0;
+
+      try {
+        const arrayBuffer = await file.arrayBuffer();
+        const AudioCtx = window.AudioContext || window.webkitAudioContext;
+        if (AudioCtx) {
+          const ctx = new AudioCtx();
+          const audioBuf = await ctx.decodeAudioData(arrayBuffer.slice(0));
+          durationSec = Math.round(audioBuf.duration);
+          const channel = audioBuf.getChannelData(0);
+          waveform = downsampleForCanvas(channel, 120);
+          let silent = 0;
+          const step = Math.max(1, Math.floor(channel.length / 20000));
+          let checked = 0;
+          for (let i = 0; i < channel.length; i += step) {
+            if (Math.abs(channel[i]) < 0.015) silent++;
+            checked++;
+          }
+          silencePct = Number(((silent / Math.max(1, checked)) * 100).toFixed(1));
+          ctx.close();
+        }
+      } catch (_) {}
+
+      const acoustic = {
+        silencePct,
+        pace: Math.round(210 - silencePct * 1.2),
+        clarityPct: Number((100 - silencePct).toFixed(1))
+      };
+      document.getElementById('uploadedFileMeta').textContent = `${(file.size / 1024).toFixed(1)} KB · 时长 ${formatClock(durationSec)} · 静音占比 ${silencePct}%`;
+      attachAudioToPlayer(file, file.name, '上传音频', durationSec, waveform, acoustic);
+      state.meetingTitle = file.name.replace(/\.[^.]+$/, '');
+      document.getElementById('meetingTitleInput').value = state.meetingTitle;
+      state.durationMin = Math.max(1, Math.round(durationSec / 60) || 1);
+      document.getElementById('durationInput').value = state.durationMin;
+
+      const pasted = document.getElementById('uploadTranscriptInput').value.trim();
+      const textToAnalyze = pasted || state.scriptText;
+      state.analysis = analyzeTranscript(textToAnalyze);
+      renderAll();
+      showToast('音频解码成功并已更新检测结果！', 'success');
+    }
+
+    // Settings Modal
+    function renderCustomWords() {
+      const container = document.getElementById('customWordsList');
+      if (state.customWords.length === 0) {
+        container.innerHTML = '<span class="text-xs text-slate-400">暂无自定义词条，上方输入即可添加</span>';
+        return;
+      }
+      container.innerHTML = state.customWords.map((cw, idx) => `
+        <span class="inline-flex items-center gap-1 px-2.5 py-1 rounded-full text-xs font-medium bg-white border border-slate-200 text-slate-700">
+          <span>${escapeHtml(cw.word)}</span>
+          <span class="text-[10px] text-slate-400">(${BASE_DICTIONARY[cw.category]?.label || '黑话'})</span>
+          <button type="button" data-del-word="${idx}" class="text-slate-400 hover:text-rose-600 ml-0.5">&times;</button>
+        </span>
+      `).join('');
+    }
+
+    function saveSettings() {
+      state.hourlyRate = Math.max(20, Number(document.getElementById('hourlyRateInput').value) || 150);
+      try {
+        localStorage.setItem('meeting_bs_settings_v1', JSON.stringify({
+          hourlyRate: state.hourlyRate,
+          customWords: state.customWords
+        }));
+      } catch (_) {}
+      document.getElementById('settingsModal').classList.add('hidden');
+      state.analysis = analyzeTranscript(state.scriptText);
+      renderAll();
+      showToast('词库与成本设置已生效', 'success');
+    }
+
+    function copySummaryText() {
+      const res = state.analysis;
+      if (!res) return;
+      const md = [
+        `【${state.meetingTitle}】脱水会议纪要`,
+        `摘要：${res.oneLiner}`,
+        `\n关键结论：`,
+        ...res.decisions.map((d, i) => `${i + 1}. ${d.speaker}：${d.text}`),
+        `\n待办事项：`,
+        ...(res.actions.length ? res.actions.map((a, i) => `${i + 1}. [${a.owner}] ${a.task}（截止：${a.deadline}）`) : ['无'])
+      ].join('\n');
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(md).then(() => showToast('脱水纪要已复制到剪贴板', 'success')).catch(() => fallbackCopy(md));
+      } else {
+        fallbackCopy(md);
+      }
+    }
+
+    function fallbackCopy(text) {
+      const ta = document.createElement('textarea');
+      ta.value = text;
+      document.body.appendChild(ta);
+      ta.select();
+      try {
+        document.execCommand('copy');
+        showToast('脱水纪要已复制到剪贴板', 'success');
+      } catch (_) {
+        showToast('复制失败，请手动选中复制', 'warning');
+      }
+      ta.remove();
+    }
+
+    // =========================================================
+    // 9. Init & Listeners
+    // =========================================================
+    function init() {
+      // Tabs
+      document.querySelectorAll('[data-input-tab]').forEach(btn => {
+        btn.addEventListener('click', () => switchTab(btn.dataset.inputTab));
+      });
+
+      // Presets
+      document.querySelectorAll('.preset-card').forEach(card => {
+        card.addEventListener('click', () => selectPreset(card.dataset.preset));
+      });
+
+      // Generate & Speak & Download WAV
+      document.getElementById('scriptTextarea').addEventListener('input', updateCharCount);
+      document.getElementById('btnGenerateAudio').addEventListener('click', () => runGenerationAndAnalysis(true));
+      document.getElementById('btnSpeakPreview').addEventListener('click', toggleSpeechPreview);
+      document.getElementById('btnDownloadWav').addEventListener('click', () => {
+        if (!state.audioBlobUrl) {
+          showToast('请先生成音频', 'warning');
+          return;
+        }
+        const a = document.createElement('a');
+        a.href = state.audioBlobUrl;
+        a.download = state.audioFileName || 'meeting_audio.wav';
+        document.body.appendChild(a);
+        a.click();
+        a.remove();
+        showToast('音频文件已开始下载', 'success');
+      });
+
+      // Audio player progress waveform sync
+      const player = document.getElementById('audioPlayer');
+      player.addEventListener('timeupdate', () => {
+        const ratio = player.duration ? player.currentTime / player.duration : 0;
+        drawWaveform(state.waveformSamples, ratio);
+      });
+      window.addEventListener('resize', () => drawWaveform(state.waveformSamples, player.duration ? player.currentTime / player.duration : 0));
+
+      // Recording
+      document.getElementById('btnToggleRecord').addEventListener('click', toggleRecording);
+      document.getElementById('btnAnalyzeLiveText').addEventListener('click', () => {
+        const txt = document.getElementById('liveTranscriptArea').value.trim();
+        if (!txt) {
+          showToast('请先录音或粘贴会议文本', 'warning');
+          return;
+        }
+        state.scriptText = txt;
+        state.analysis = analyzeTranscript(txt);
+        renderAll();
+        showToast('实时文本已重新检测', 'success');
+      });
+
+      // Upload
+      const fileInput = document.getElementById('audioFileInput');
+      const dropZone = document.getElementById('dropZone');
+      fileInput.addEventListener('change', (e) => handleAudioFile(e.target.files[0]));
+      dropZone.addEventListener('dragover', (e) => {
+        e.preventDefault();
+        dropZone.classList.add('border-indigo-500', 'bg-indigo-50/60');
+      });
+      dropZone.addEventListener('dragleave', () => {
+        dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/60');
+      });
+      dropZone.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dropZone.classList.remove('border-indigo-500', 'bg-indigo-50/60');
+        if (e.dataTransfer.files && e.dataTransfer.files[0]) {
+          handleAudioFile(e.dataTransfer.files[0]);
+        }
+      });
+      document.getElementById('btnRunUploadAnalysis').addEventListener('click', () => {
+        const pasted = document.getElementById('uploadTranscriptInput').value.trim();
+        state.analysis = analyzeTranscript(pasted || state.scriptText);
+        renderAll();
+        showToast('已更新上传音频的检测结果', 'success');
+      });
+
+      // Filter pills & Dehydrate toggle
+      document.querySelectorAll('.filter-pill').forEach(pill => {
+        pill.addEventListener('click', () => {
+          state.filterCategory = pill.dataset.filter;
+          document.querySelectorAll('.filter-pill').forEach(p => {
+            const active = p.dataset.filter === state.filterCategory;
+            if (active) {
+              p.classList.add('ring-2', 'ring-offset-1', 'ring-indigo-500');
+            } else {
+              p.classList.remove('ring-2', 'ring-offset-1', 'ring-indigo-500');
+            }
+          });
+          if (state.analysis) renderTranscript(state.analysis.segments);
+        });
+      });
+
+      document.getElementById('toggleDehydrate').addEventListener('change', (e) => {
+        state.dehydrateMode = e.target.checked;
+        if (state.analysis) renderTranscript(state.analysis.segments);
+      });
+
+      // Copy summary
+      document.getElementById('btnCopySummary').addEventListener('click', copySummaryText);
+
+      // Export & Preview HTML
+      document.getElementById('btnExportHtml').addEventListener('click', downloadHtmlReport);
+      document.getElementById('btnModalDownloadHtml').addEventListener('click', downloadHtmlReport);
+      document.getElementById('btnPreviewReport').addEventListener('click', () => {
+        const frame = document.getElementById('previewFrame');
+        frame.srcdoc = buildExportHtmlString();
+        document.getElementById('previewModal').classList.remove('hidden');
+      });
+      document.getElementById('btnClosePreview').addEventListener('click', () => {
+        document.getElementById('previewModal').classList.add('hidden');
+      });
+
+      // Settings Modal
+      document.getElementById('btnOpenSettings').addEventListener('click', () => {
+        document.getElementById('hourlyRateInput').value = state.hourlyRate;
+        renderCustomWords();
+        document.getElementById('settingsModal').classList.remove('hidden');
+      });
+      document.getElementById('btnCloseSettings').addEventListener('click', () => {
+        document.getElementById('settingsModal').classList.add('hidden');
+      });
+      document.getElementById('btnAddCustomWord').addEventListener('click', () => {
+        const word = document.getElementById('customWordInput').value.trim();
+        const category = document.getElementById('customWordCategory').value;
+        if (!word) return;
+        if (!state.customWords.some(w => w.word === word)) {
+          state.customWords.push({ word, category });
+        }
+        document.getElementById('customWordInput').value = '';
+        renderCustomWords();
+      });
+      document.getElementById('customWordsList').addEventListener('click', (e) => {
+        const btn = e.target.closest('[data-del-word]');
+        if (!btn) return;
+        const idx = Number(btn.dataset.delWord);
+        state.customWords.splice(idx, 1);
+        renderCustomWords();
+      });
+      document.getElementById('btnSaveSettings').addEventListener('click', saveSettings);
+
+      // Initial preset population & analysis
+      document.getElementById('scriptTextarea').value = PRESETS.jargon.script;
+      updateCharCount();
+      runGenerationAndAnalysis(false);
+    }
+
+    document.addEventListener('DOMContentLoaded', init);
+  </script>
+</body>
+</html>

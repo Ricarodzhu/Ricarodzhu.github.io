@@ -1,6 +1,6 @@
 const siteContent = {
   "schema": 1,
-  "revision": "67ef6767-29c6-4e81-a997-5411ee584a55",
+  "revision": "be577f97-7f0c-4567-a621-8c2e48084f7f",
   "site": {
     "name": "的造物场",
     "heroTitle": "把想法，做成东西。",
@@ -23,6 +23,20 @@ const siteContent = {
     "./glass.webp"
   ],
   "projects": [
+    {
+      "id": "38fec734-3608-4a56-a9df-9ef9b460fdb5",
+      "category": "apps",
+      "title": "会议总结器",
+      "description": "",
+      "body": "觉得会议又长又烦不如试试这个会议总结器，帮你去除所有的废话，总结所有的核心要求",
+      "cover": "./uploads/e2cfd08b-8119-4695-a435-65602926e794.webp",
+      "coverAlt": "",
+      "gallery": [],
+      "attachments": [],
+      "viewer": "document",
+      "document": "./uploads/350af9de-73fd-4d8e-b195-d2b9f9c1ccc6.txt",
+      "documentName": "code_artifact.html"
+    },
     {
       "id": "work-87a745c9-962d-4f00-ad08-062fd60a38db",
       "category": "works",
