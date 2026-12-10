@@ -35,6 +35,13 @@ jobs:
         with:
           source: ./
           destination: ./_site
+      - name: Include self-hosted applications and games
+        run: |
+          for archive in tool-*.zip; do
+            [ -f "$archive" ] || continue
+            unzip -oq "$archive" -d _site
+            rm -f "_site/$archive"
+          done
       - name: Upload artifact
         uses: actions/upload-pages-artifact@v3
 
