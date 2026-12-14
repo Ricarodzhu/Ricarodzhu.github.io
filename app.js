@@ -356,7 +356,19 @@ function mountDocuments(attachments, list) {
 
 function appendProjectText(container, body) {
   const paragraphs = body.split(/\n\s*\n/).filter((part) => part.trim());
-  container.append(...paragraphs.map((part) => element('p', '', part.trim())));
+  let recordNumber = 0;
+  for (const part of paragraphs) {
+    const text = part.trim();
+    if (/^https:\/\/clevelandart\.org\/art\/[\w.-]+$/.test(text)) {
+      const link = element('a', 'small-action', `查看图 ${++recordNumber} 的馆藏记录 ↗`);
+      link.href = text;
+      link.target = '_blank';
+      link.rel = 'noopener noreferrer';
+      container.append(link);
+    } else {
+      container.append(element('p', '', text));
+    }
+  }
   return paragraphs.length;
 }
 
@@ -684,7 +696,7 @@ function mountDetail(project) {
     toolArea.hidden = false;
     viewers[project.viewer](project);
   }
-  mountGallery(project);
+  if (project.gallery?.length || !project.viewer) mountGallery(project);
   if (project.attachments?.length) {
     mountDocuments(project.attachments, document.querySelector('#detail-documents .document-list'));
     document.querySelector('#detail-documents').hidden = false;
